@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ashika Tower</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/geist.ttf" as="font" type="font/ttf" crossorigin>
+</head>
+<body>
+<canvas id="stage"></canvas><canvas id="sea"></canvas><canvas id="gl"></canvas>
+<header><button class="mark" id="mark" aria-label="Ashika Tower, back to the opening"></button><nav id="nav"><button data-tab="homes">Residences</button><button data-tab="club">Amenities</button><button data-tab="ask" class="pill">Inquire</button></nav></header>
+
+<section id="hero"><h1>Live on<br>the horizon</h1><p class="lede"><span class="stat"></span> homes in two towers, between the ocean and the bay.</p><p id="scroll">Scroll</p></section>
+
+<section id="ui" class="block">
+  <div id="info"><div id="i-plan"></div><p class="kind" id="i-eyebrow"></p><h2 id="i-title"></h2><dl id="i-rows"></dl><p class="hint" id="i-hint"></p>
+    <form id="i-form" hidden><input type="email" required placeholder="Your email" aria-label="Your email" autocomplete="off"><button>Request a viewing</button></form></div>
+  <div id="hp" class="light"><div id="hp-plan"></div><div id="hp-skins"><button data-skin="light" aria-label="Light plan"></button><button data-skin="dark" aria-label="Dark plan"></button></div></div>
+  <div id="compass"><span></span><em id="facing">From the ocean</em></div>
+</section>
+
+<section id="inside" class="block"><button id="back" class="pill">&larr; Back to the towers</button><p class="kind" id="in-eyebrow"></p><h2 id="in-title"></h2><p class="hint" id="in-hint">Drag to look around</p><div id="rooms"></div></section>
+<div id="pins"></div>
+<div id="load"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

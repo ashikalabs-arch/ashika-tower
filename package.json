@@ -1,0 +1,21 @@
+{
+  "name": "ashika-tower",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5189 --open",
+    "build": "vite build",
+    "preview": "vite preview --open",
+    "render": "node building/render.mjs"
+  },
+  "dependencies": {
+    "three": "^0.186.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

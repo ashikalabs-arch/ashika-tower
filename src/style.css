@@ -1,0 +1,167 @@
+/* Ashika Tower. One screen: the opening picture with its headline, then scrolling brings the camera to the towers and the interface.
+   Fraunces for the headline, Geist for everything else; the letters of the logo are drawn in name.js. Bone type throughout; the warm accent is the light of the windows. */
+@font-face { font-family:Geist; src:url(/fonts/geist.ttf) format("truetype"); font-weight:100 900; font-display:block }
+@font-face { font-family:Fraunces; src:url(/fonts/fraunces.ttf) format("truetype"); font-weight:100 900; font-display:block }
+:root { --ink:#0c0c0d; --bone:#f3f1ec; --light:#ffd9a0; --line:rgba(243,241,236,.26); --pad:clamp(20px,3.2vw,56px); --logo:clamp(30px,2.6vw,50px); --out:cubic-bezier(.2,.7,.2,1) }
+* { box-sizing:border-box; margin:0 }
+html,body { height:100%; overflow:hidden; overscroll-behavior:none; background:#10131b }
+body { font-family:Geist,"Helvetica Neue",Arial,sans-serif; font-size:clamp(15px,1.12vw,19px); line-height:1.4; letter-spacing:-.008em; color:var(--bone); -webkit-font-smoothing:antialiased }
+button { all:unset; cursor:pointer }
+button:focus-visible,input:focus-visible { outline:2px solid var(--light); outline-offset:6px }
+#stage,#sea,#gl { position:fixed; inset:0; width:100vw; height:100vh; display:block }
+#sea { pointer-events:none }
+#gl { pointer-events:none; transition:opacity .36s ease }
+
+/* the header bar must not take the mouse from the building behind it: only its links do */
+header { position:fixed; z-index:5; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:calc(var(--pad)*.7) var(--pad); pointer-events:none }
+header button { pointer-events:auto }
+.mark { height:var(--logo) }
+.mark svg { height:100%; width:auto; display:block; overflow:visible }
+nav { display:flex; gap:clamp(18px,2.3vw,42px); transition:opacity .5s ease }
+nav { align-items:center }
+nav button:not(.pill) { position:relative; padding:6px 0 }
+nav button:not(.pill)::after { content:""; position:absolute; left:0; right:0; bottom:1px; height:1.5px; background:currentColor; transform:scaleX(0); transform-origin:left; transition:transform .45s var(--out) }
+nav button:not(.pill):hover::after,body.orbit nav button.on:not(.pill)::after { transform:none }
+/* the one shape every button that leads somewhere has: dark glass, so it can be read on a pale wall and on the sky */
+.pill { padding:10px 20px 11px; border-radius:99px; background:rgba(12,12,13,.58); border:1px solid rgba(243,241,236,.28); transition:background .25s ease }
+.pill:hover,body.orbit nav .pill.on { background:rgba(12,12,13,.86) }
+nav .pill { margin:-9px 0 }   /* taller than the words beside it, without moving the header */
+
+/* the opening: the headline goes with the camera as it starts to move (--p, 0 to 1, is how far it has come) */
+#hero { position:fixed; z-index:4; left:var(--pad); right:var(--pad); bottom:var(--pad); pointer-events:none; opacity:calc(1 - var(--p,0)*3.2); transform:translateY(calc(var(--p,0)*-150px)) }
+body:not(.hero) #hero { visibility:hidden }
+#hero .lede { margin-top:20px; font-size:clamp(17px,1.35vw,25px) }
+#scroll { position:absolute; right:0; bottom:0; padding-right:26px }
+#scroll::after { content:""; position:absolute; right:6px; top:.1em; width:1.5px; height:1.25em; background:currentColor; transform-origin:top; animation:fall 2.4s var(--out) infinite }
+@keyframes fall { 0%{transform:scaleY(0)} 45%{transform:scaleY(1);transform-origin:top} 55%{transform:scaleY(1);transform-origin:bottom} 100%{transform:scaleY(0);transform-origin:bottom} }
+
+.block { position:fixed; z-index:4; opacity:0; pointer-events:none; transition:opacity .7s ease }
+h1,h2 { font-weight:400; letter-spacing:-.04em; line-height:1.02 }
+h1 { font-family:Fraunces,Didot,serif; font-weight:340; font-variation-settings:'opsz' 72; font-size:clamp(48px,6.5vw,128px); line-height:.94; letter-spacing:-.05em; margin-left:-.05em }
+h2 { font-size:clamp(32px,3.5vw,66px) }
+.lede,.hint,.kind { opacity:.82 }
+
+#ui { inset:0 }
+body.orbit #ui { opacity:1 }
+body.hero { --in:clamp(0,calc((var(--p,0) - .36)*2.2),1) }   /* the words of the towers come with the scroll, at the speed the headline leaves, and are all there before the camera has stopped */
+body.hero #ui { opacity:var(--in); transform:translateY(calc((1 - var(--p,0))*150px)); transition:none; will-change:opacity,transform }
+body.hero #hero { will-change:opacity,transform }
+body.hero nav button.on:not(.pill):not(:hover)::after { transform:scaleX(var(--in)); transition:none }
+#info { position:absolute; left:var(--pad); bottom:var(--pad); width:min(32vw,430px) }
+#info .kind { margin-bottom:8px }
+#info dl { display:grid; grid-template-columns:auto 1fr; margin:20px 0 16px }
+#info dt,#info dd { border-top:1px solid var(--line); padding:8px 0 9px }
+#info dt { opacity:.72; padding-right:26px; border-color:rgba(243,241,236,.36) }
+.hint { min-height:1.4em }
+
+#i-form { margin-top:22px; pointer-events:auto }
+#i-form input { all:unset; box-sizing:border-box; display:block; width:100%; padding:.65em 0 .75em; border-top:1px solid var(--line); border-bottom:1px solid var(--line); font-size:1.12em }
+#i-form input::placeholder { color:var(--bone); opacity:.72 }
+#i-form button { margin-top:18px; padding:.62em 1.2em .68em; background:var(--bone); color:var(--ink); border-radius:99px; transition:background .25s ease }
+#i-form button:hover { background:var(--light) }
+[hidden],body:not(.orbit):not(.hero) #i-form { display:none }
+body.hero #i-form { pointer-events:none }
+
+#compass { position:absolute; left:50%; bottom:calc(var(--pad)*.42); transform:translateX(-50%); display:flex; align-items:center; gap:18px; white-space:nowrap }
+#compass span { width:150px; height:1.5px; background:rgba(243,241,236,.4); position:relative }
+#compass span::after { content:""; position:absolute; top:-3.5px; left:calc(var(--turn,0)*100% - 4px); width:9px; height:9px; border-radius:50%; background:currentColor }
+#compass em { font-style:normal; width:7.4em }
+
+#inside { left:var(--pad); bottom:var(--pad); right:var(--pad) }
+#inside .kind { margin-bottom:8px }
+#inside h2 { margin-bottom:14px; font-size:clamp(38px,4.4vw,84px) }
+#back { position:fixed; top:50%; left:var(--pad); transform:translateY(-50%); padding-left:16px; pointer-events:auto }   /* half way up the left side, always in the same place */
+#rooms { position:absolute; right:0; bottom:0; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; max-width:56vw }   /* the rooms of a home of your own */
+body.inside #rooms { pointer-events:auto }
+#rooms .pill.on { background:var(--bone); color:var(--ink); border-color:var(--bone); cursor:default }
+body.inside::before { height:230px; background:radial-gradient(ellipse 620px 230px at 0% 0%,rgba(8,10,16,.72),rgba(8,10,16,.4) 45%,rgba(8,10,16,0) 100%),linear-gradient(to bottom,rgba(8,10,16,.3),rgba(8,10,16,0) 80%) }   /* in a room with pale walls the name and the way back stay readable */
+body.inside nav,body.plan nav,body.fly nav { opacity:0 }
+body.inside nav button,body.plan nav button,body.fly nav button { pointer-events:none }
+/* inside an apartment the overlay canvas shows the all-round picture and takes the mouse */
+body.inside #gl { pointer-events:auto; cursor:grab; touch-action:none }
+body.inside.drag #gl { cursor:grabbing }
+
+#load { position:fixed; inset:0; z-index:9; background:#10131b; transition:opacity .5s ease }
+#load.done { opacity:0; pointer-events:none }
+body.orbit #stage { cursor:grab }
+body.orbit.drag #stage { cursor:grabbing }
+body.orbit.hot #stage { cursor:pointer }
+/* the picture is darkened only where there is type: the lower left corner, and a little along the top */
+body::after { content:""; position:fixed; left:0; right:0; bottom:0; height:80vh; z-index:3; pointer-events:none; background:radial-gradient(ellipse 52vw 74vh at 0% 100%,rgba(8,10,16,.74),rgba(8,10,16,.42) 50%,rgba(8,10,16,0) 100%),linear-gradient(to top,rgba(8,10,16,.3),rgba(8,10,16,0) 34%); background-repeat:no-repeat; transition:opacity .6s ease }
+body::before { content:""; position:fixed; left:0; right:0; top:0; height:24vh; z-index:3; pointer-events:none; background:linear-gradient(to bottom,rgba(8,10,16,.36),rgba(8,10,16,0)) }
+
+/* a home from above: a numbered point on every room. The container sits exactly over the picture, so the points are placed in fractions of it */
+#pins { z-index:4; pointer-events:none }
+.pin { position:absolute; width:34px; height:34px; transform:translate(-50%,-50%) scale(.6); opacity:0; transition:opacity .5s ease,transform .6s var(--out); transition-delay:calc(var(--i)*70ms + .25s) }
+.pin i { font-style:normal; font-size:14px; font-weight:500; font-variant-numeric:tabular-nums; letter-spacing:0; position:absolute; inset:0; border-radius:50%; display:grid; place-items:center; background:rgba(12,12,13,.68); border:1px solid rgba(243,241,236,.8); transition:background .25s,color .25s,transform .25s }
+.pin i::after { content:""; position:absolute; inset:-7px; border-radius:50%; border:1px solid rgba(243,241,236,.45); animation:ring 2.6s ease-out infinite; animation-delay:calc(var(--i)*.3s) }
+@keyframes ring { 0%{transform:scale(.7);opacity:.9} 100%{transform:scale(1.5);opacity:0} }
+.pin span { position:absolute; left:44px; top:50%; white-space:nowrap; font-size:17px; letter-spacing:-.015em; color:var(--ink); background:var(--bone); opacity:0; transform:translate(-6px,-50%); transition:opacity .25s,transform .3s; padding:6px 15px 7px; border-radius:99px; pointer-events:none }
+.pin:hover i { background:var(--bone); color:var(--ink); transform:scale(1.12) }
+.pin:hover span { opacity:1; transform:translate(0,-50%) }
+.pin:hover { z-index:2 }
+.pin.l span { left:auto; right:44px; transform:translate(6px,-50%) }
+.pin.l:hover span { transform:translate(0,-50%) }   /* near the right edge the title opens to the left */
+body.plan .pin { opacity:1; transform:translate(-50%,-50%); pointer-events:auto }
+body.plan::after { opacity:.5 }
+/* captions on the view from above for the things that have no point: read, not clicked */
+.tag { position:absolute; transform:translate(-50%,-50%); font-style:normal; font-size:13px; letter-spacing:0; white-space:nowrap; text-shadow:0 0 6px rgba(0,0,0,.95),0 1px 10px rgba(0,0,0,.8); opacity:0; transition:opacity .6s ease; transition-delay:calc(var(--i)*90ms + .9s); pointer-events:none }
+body.plan .tag { opacity:.92 }
+/* the small floor plan on a home's card: this home filled, the others in outline, the shared lobby and lifts in the middle, a dot at the front door */
+#i-plan { height:clamp(110px,20vh,176px); margin:0 0 22px -6px }
+#i-plan svg { height:100%; width:auto; display:block; overflow:visible }
+#i-plan .slab { fill:rgba(243,241,236,.07); stroke:none }
+#i-plan .unit { fill:rgba(10,12,18,.5); stroke:rgba(243,241,236,.6); stroke-width:.28 }
+#i-plan .me { fill:var(--light); stroke:var(--bone); stroke-width:.4 }
+#i-plan .hall { fill:#e9e0cd }
+#i-plan .core { fill:#3a3d46 }
+#i-plan .lift { fill:none; stroke:var(--bone); stroke-width:.25 }
+#i-plan .door { fill:#fff; stroke:#10131b; stroke-width:.35 }
+#i-plan text { font-size:3.7px; letter-spacing:0; fill:var(--bone); opacity:.85 }
+#i-plan.tall { height:clamp(150px,27vh,240px) }   /* the bridge residence's plan also shows the tower it is reached from */
+/* the home from above, on the right: furniture in fine lines, the room names in it, two circles under it that choose the light or the dark drawing */
+#hp { position:absolute; right:var(--pad); bottom:calc(var(--pad) - 8px); display:flex; flex-direction:column; align-items:flex-end; gap:12px; opacity:0; transition:opacity .28s ease }
+#hp.on { opacity:1 }
+#hp svg { display:block; height:auto; overflow:visible }
+#hp svg * { vector-effect:non-scaling-stroke }
+#hp path,#hp rect,#hp ellipse { fill:none; stroke:var(--thing); stroke-width:.9; stroke-linejoin:round }
+#hp .things > *,#hp .things g > rect { fill:var(--piece) }   /* furniture covers the rug under it */
+#hp .floor { fill:var(--floor); stroke:none }
+#hp .terr { fill:var(--terr); stroke:rgba(243,241,236,.7); stroke-width:1 }
+#hp .out * { stroke:rgba(243,241,236,.72); stroke-width:1 }
+#hp .pool { fill:var(--pool); stroke:none }
+#hp .wall { stroke:var(--wall); stroke-width:2.2; stroke-linecap:square }
+#hp .party { stroke:var(--wall); stroke-width:4; stroke-linecap:square }
+#hp .glass { stroke:var(--glass); stroke-width:1.6 }
+#hp .core { fill:var(--wall); stroke:none }
+#hp .lift { stroke:var(--lift) }
+#hp text { text-anchor:middle; letter-spacing:0; font-weight:500; fill:var(--name) }
+#hp .o1 { fill:#fff; stroke:rgba(20,18,28,.42); stroke-width:3px; paint-order:stroke; stroke-linejoin:round }
+#hp .o2 { fill:var(--onpool) }
+#hp.light { --floor:#f1e9dc; --piece:#f1e9dc; --terr:rgba(243,236,224,.34); --thing:#8b7f70; --wall:#1a1d26; --glass:#1a1d26; --lift:#f1e9dc; --name:#14171f; --pool:#a9e3e2; --onpool:#14171f }
+#hp.dark { --floor:rgba(10,12,18,.7); --piece:rgba(19,21,28,.8); --terr:rgba(10,12,18,.36); --thing:rgba(243,241,236,.56); --wall:#f3f1ec; --glass:var(--light); --lift:#14171f; --name:#fff; --pool:rgba(98,206,206,.5); --onpool:#fff }
+#hp-skins { display:flex; margin-right:-9px }
+#hp-skins button { all:unset; cursor:pointer; width:36px; height:32px; display:grid; place-items:center }
+#hp.on #hp-skins button { pointer-events:auto }
+#hp-skins button::after { content:""; width:15px; height:15px; border-radius:50%; box-sizing:border-box; background:#f3f1ec; border:1.5px solid #f3f1ec; box-shadow:0 0 0 0 rgba(243,241,236,0); transition:box-shadow .2s ease }
+#hp-skins button[data-skin=dark]::after { background:#0c0e14 }
+#hp-skins button:hover::after { box-shadow:0 0 0 3px rgba(12,14,20,.5),0 0 0 4.5px rgba(243,241,236,.55) }
+#hp.light [data-skin=light]::after,#hp.dark [data-skin=dark]::after { box-shadow:0 0 0 3px rgba(12,14,20,.5),0 0 0 4.5px #f3f1ec }
+#hp-skins button:focus-visible { outline:2px solid var(--light); outline-offset:-2px; border-radius:8px }
+body:not(.orbit) #hp button { pointer-events:none !important }
+@media (max-width:900px) { #hp { display:none } }
+/* the neighbour's half in the view of the two penthouses from above: it can be chosen; under the mouse it lifts a little */
+.next { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.next polygon { fill:rgba(255,226,180,0); transition:fill .35s ease; cursor:pointer }
+body.plan .next polygon { pointer-events:auto }
+body.plan .next polygon:hover { fill:rgba(255,226,180,.10) }
+.nextname { position:absolute; transform:translate(-50%,-50%); text-align:center; font-size:clamp(19px,1.7vw,28px); letter-spacing:-.025em; line-height:1.2; white-space:nowrap; text-shadow:0 1px 14px rgba(0,0,0,.85); opacity:0; pointer-events:none; transition:opacity .6s ease .9s }
+.nextname small { display:block; font-size:15px; letter-spacing:0; opacity:.85; margin-top:3px }
+body.plan .nextname { opacity:.96; pointer-events:auto }
+/* from above, the lit side of the tower runs behind the title: a soft dark corner keeps the words readable */
+#inside::before { content:''; position:absolute; left:calc(var(--pad)*-1); bottom:calc(var(--pad)*-1); width:min(62vw,820px); height:330px; z-index:-1; pointer-events:none; opacity:0; transition:opacity .6s ease; background:radial-gradient(ellipse at 0% 100%,rgba(8,9,14,.86) 0%,rgba(8,9,14,.62) 38%,rgba(8,9,14,0) 72%) }
+body.plan #inside::before { opacity:1 }
+
+/* narrow windows: the site is made for a wide screen; this only keeps it tidy when the window is narrow */
+@media (max-width:760px) { nav { gap:14px; font-size:13px } nav button:not([data-tab=homes]):not([data-tab=ask]) { display:none } #info { width:calc(100vw - 2*var(--pad)); bottom:9vh } #i-plan { display:none } #compass { bottom:3vh } }
+@media (prefers-reduced-motion:reduce) { .pin i::after,#scroll::after { animation:none } * { transition-duration:.01s !important; transition-delay:0s !important } }
