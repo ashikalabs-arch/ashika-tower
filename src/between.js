@@ -7,7 +7,7 @@ import * as THREE from 'three'
 const W = 960, H = 600, UNIT = 120   // the size of the distance maps; nearness is counted as UNIT metres divided by the distance
 // ring: the whole turn waits on the graphics chip, because a hand can turn it faster than pictures can be unpacked. Of the others only the pictures around the camera wait there: `keep` of them, `ahead` of them on the side it is going to.
 // near: the distance in metres that the maps call 1 (NEAR in building/film.py); the flights come close to things. fine: there are sharper pictures of it (film/<sequence>_rest). The way back is quick, so more of a flight is held.
-const PLAN = { ring: { all: true, near: 120, fine: true }, arrive: { near: 120, fine: true, keep: 18, ahead: 9 }, rise_rs: { near: 12, keep: 46, ahead: 40 }, rise_ph: { near: 12, keep: 28, ahead: 27 }, fly_ph: { near: 12, keep: 26, ahead: 20 } }
+const PLAN = { ring: { all: true, near: 120, fine: true }, rise_rs: { near: 12, keep: 60, ahead: 54 }, rise_ph: { near: 12, keep: 28, ahead: 27 }, fly_ph: { near: 12, keep: 39, ahead: 38 } }
 const BEHIND = 3, WORKERS = 3, WAIT = 6   // pictures held behind the camera; helpers that unpack pictures (unpack.js), and how many unpacked ones may wait to go to the graphics chip
 const SLOW = 14, SHARP = 6, COMES = .25   // below this many pictures a second the sharper pictures (film/<sequence>_rest) take part; how many of those are held; seconds for one to come in, so that nothing jumps
 const VERT = /* glsl */`

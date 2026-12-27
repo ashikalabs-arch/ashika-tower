@@ -2,7 +2,7 @@
 
 **[Download the project (ZIP)](https://github.com/ashikalabs-arch/ashika-tower/releases/latest/download/ashika-tower.zip)** · **[How to open it](#how-to-download-and-open-it)** · **[Add a home](docs/ADD-A-HOME.md)** · **[How it was made](docs/HOW-IT-WAS-MADE.md)**
 
-![The opening: two towers on the shore of Miami at dusk](docs/cover.jpg)
+![Two towers on the shore of Miami at dusk](docs/cover.jpg)
 
 This is the whole project behind the Reel: the website, every picture in it, and the scripts that build the towers in Blender. It's free. Take it apart, change it, build your own.
 
@@ -22,7 +22,7 @@ Made by [Ashika Lab](https://www.instagram.com/ashikalab/), a design studio for 
 
 You need a computer, about 1.5 GB of free space, and no GitHub account.
 
-1. **[Download the project (ZIP)](https://github.com/ashikalabs-arch/ashika-tower/releases/latest/download/ashika-tower.zip)**, about 600 MB. When it's done, double-click the file to unzip it (on Windows: right-click, *Extract All*).
+1. **[Download the project (ZIP)](https://github.com/ashikalabs-arch/ashika-tower/releases/latest/download/ashika-tower.zip)**, about 550 MB. When it's done, double-click the file to unzip it (on Windows: right-click, *Extract All*).
 2. **Install Node.js**, the free program that runs the site on your computer: [nodejs.org](https://nodejs.org), the version marked LTS, and click through the installer.
 3. **Open a terminal in the unzipped folder** (`ashika-tower`). On a Mac: right-click the folder, then *Services*, *New Terminal at Folder*. On Windows: open the folder, right-click an empty spot, then *Open in Terminal*.
 4. Type these two lines, pressing Enter after each:
@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-The site opens in your browser at `http://localhost:5189`. Scroll once, then drag the towers.
+The site opens in your browser at `http://localhost:5189`. Drag the towers to turn them, and choose a home.
 
 To stop it, press `Ctrl + C` in the terminal.
 
@@ -49,13 +49,14 @@ You do **not** need Blender for this. You need it only to make new pictures.
 
 > Add home N.30.03 with a living room and a bedroom.
 
-> Change the words of the opening, and connect the form to my email service.
+> Change the headline, and connect the form to my email service.
 
 **By hand.**
 
 | What | Where |
 |---|---|
-| The headline and the line under it | `index.html` |
+| The headline | `index.html` |
+| How fast everything moves | `MS` at the top of `src/main.js` |
 | The texts on the cards and the list of amenities | `src/main.js` |
 | Colours and type | the first lines of `src/style.css` |
 | The logo | `src/name.js`, letters drawn as lines. It has only the letters of ASHIKA TOWER, so for another name put your own SVG or plain text instead |
@@ -66,7 +67,7 @@ You do **not** need Blender for this. You need it only to make new pictures.
 
 ## Before you put it online
 
-- **It is heavy.** It was made for a large screen and for filming, with about 550 MB of pictures. Visitors load only what they look at, but the turn round the towers alone is about 75 MB, and three times that once every angle has been looked at standing still. For a public site make smaller pictures first.
+- **It is heavy.** It was made for a large screen and for filming, with about 500 MB of pictures. Visitors load only what they look at, but the turn round the towers alone is about 75 MB, and three times that once every angle has been looked at standing still. For a public site make smaller pictures first.
 - **It was made for a computer.** We did not build a version for phones.
 - The form sends nothing. The place to connect it is `$('#i-form').onsubmit` in `src/main.js`.
 - Ashika Tower does not exist. Replace the name, the numbers and the texts, and do not use these pictures to offer a real property.

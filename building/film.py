@@ -1,6 +1,5 @@
 # The film: every sequence of pictures the site plays. Loaded by build_tower.py when the camera name is one of these (a:b = first frame and one past the last):
-#   arrive:a:b   how the site opens: the finished towers at dusk, the camera swinging round from the south-east and settling facing them from the ocean
-#   ring:a:b     the turn round the building; picture 0 is where the arrival ends. ring:0:1 also writes public/film/meta.json, which the site needs to light the homes
+#   ring:a:b     the turn round the building; picture 0 faces them from the ocean, which is how the site opens. ring:0:1 also writes public/film/meta.json, which the site needs to light the homes
 #   fly:a:b      the flight to the top of the north tower. The site plays only pictures 0 to F0, so render fly:0:39: from there the camera rises over the roof
 #   flyr:a:b     a flight into the bridge residence, not used
 #   rise:a:b     leaves the penthouse flight at picture F0 and goes up to look down on the roof;  top:0:1  that last view with the roof left out and the walls cut, as in a model.
@@ -10,7 +9,7 @@
 #   door:a:b     from the road in through the lobby's front doors; the cameras come from a file, CAMLIST, worked out from the page's own path in src/into.js (door_cams.mjs)
 #   pano:a:b     the all-round pictures inside: one fixed standing point a room, looked round from, not walked through. NAMES=ph_living,... picks them by name
 # Each picture is saved as <output name><frame number>.jpg. `npm run render` (render.mjs) knows which of them to call, at what size, and where the pictures go.
-NF,NR,NA,NRISE,F0,NRB=72,120,72,28,38,76; mode,fa,fb=CAMN.split(':')[0],int(CAMN.split(':')[1]),int(CAMN.split(':')[2]); asp=(2,1) if mode=='pano' else (16,10); env=__import__('os').environ.get
+NF,NR,NRISE,F0,NRB=72,120,28,38,76; mode,fa,fb=CAMN.split(':')[0],int(CAMN.split(':')[1]),int(CAMN.split(':')[2]); asp=(2,1) if mode=='pano' else (16,10); env=__import__('os').environ.get
 def ease(x): x=min(1.,max(0.,x)); return x*x*(3-2*x)
 RD,REL,RTZ=float(env('RD','480')),math.radians(float(env('REL','8'))),float(env('RTZ','93'))   # how far, how high and at what height the ring looks
 def ring_pose(i): a_=2*math.pi*i/NR; return Vector((RD*math.cos(REL)*math.cos(a_),RD*math.cos(REL)*math.sin(a_),RTZ+RD*math.sin(REL))),Vector((0,0,RTZ)),35.
@@ -24,8 +23,6 @@ def fly_pose(i,K=FK,TG=FT):
     d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(K,axis=0),axis=1))]; d/=d[-1]; u=ease(i/(NF-1)); s=min(len(K)-2,int(np.searchsorted(d,u,'right'))-1); f=(u-d[s])/(d[s+1]-d[s])
     def cr(Q): p0,p1,p2,p3=Q[max(s-1,0)],Q[s],Q[s+1],Q[min(s+2,len(Q)-1)]; return .5*((2*p1)+(-p0+p2)*f+(2*p0-5*p1+4*p2-p3)*f*f+(-p0+3*p1-3*p2+p3)*f**3)
     return Vector(cr(K)),Vector(cr(TG)),35.-13.*ease((u-.55)/.4)
-def arrive_pose(i):   # starts already moving and slows to rest; a little further out and higher at the start
-    e=1-(1-i/(NA-1))**3; a_=-math.radians(48)*(1-e); d=RD*(1+.10*(1-e)); el=REL+math.radians(3)*(1-e); return Vector((d*math.cos(el)*math.cos(a_),d*math.cos(el)*math.sin(a_),RTZ+d*math.sin(el))),Vector((0,0,RTZ)),35.
 TOPX,TOPY,TOPD,TOPE,TOPL=[float(x) for x in env('TOPCAM','0,-1.6,74,63,35').split(',')]; TOPE=math.radians(TOPE)   # the penthouses from above: centre, distance, how steeply it looks down, lens
 CTOP=Vector((TOPX,CY+TOPY,TZ+1.2)); WCUT=2.75   # what that view looks at, and the height at which walls are cut in it
 def rise_pose(i):
@@ -64,7 +61,7 @@ if mode=='pano':
 if mode=='ring' and fa==0:   # what the site needs to know to light the homes under the mouse
     import json
     ar=lambda i0,i1: .5*abs(sum(G[i%NP][0]*G[(i+1)%NP][1]-G[(i+1)%NP][0]*G[i%NP][1] for i in range(i0,i1)))
-    json.dump(dict(NF=NF,NR=NR,NA=NA,ringD=RD,ringEl=REL,ringTz=RTZ,lens=35.,sensor=36.,PIT=PIT,ZP=ZP,CY=CY,FG=FG,FB=FB,SKY0=SKY0,floors=[NFN,NFS],E=E.round(3).tolist(),G=G.round(3).tolist(),P2=P2.round(3).tolist(),homesT=[h[:3] for h in HOMES_T],homesS=[h[:3] for h in HOMES_S],XB=[XB0,XB1],YB=YB),open(env('META',H0+'/../public/film/meta.json'),'w'))
+    json.dump(dict(NF=NF,NR=NR,ringD=RD,ringEl=REL,ringTz=RTZ,lens=35.,sensor=36.,PIT=PIT,ZP=ZP,CY=CY,FG=FG,FB=FB,SKY0=SKY0,floors=[NFN,NFS],E=E.round(3).tolist(),G=G.round(3).tolist(),P2=P2.round(3).tolist(),homesT=[h[:3] for h in HOMES_T],homesS=[h[:3] for h in HOMES_S],XB=[XB0,XB1],YB=YB),open(env('META',H0+'/../public/film/meta.json'),'w'))
 cp,ct,lens=PE,TE,35.
 if mode in ('fly','rise','top','pano'): cp=fly_pose(NF-1)[0]
 def sea_only():   # MASK=1: the same picture in black and white: white where the ocean, the bay or the last metres of sand are seen, also through glass. The site moves the water there (src/sea.js)
@@ -121,7 +118,7 @@ def film_render():
     r=S.render; t1=time.time(); r.use_persistent_data=True; ext='png' if env('MASK') or env('DEPTH') else 'jpg'
     if env('MASK'): sea_only()
     if env('DEPTH'): depth_only()
-    if mode not in ('ring','arrive'): cam.data.clip_start=.05 if mode=='pano' else .3
+    if mode!='ring': cam.data.clip_start=.05 if mode=='pano' else .3
     if mode=='pano' and env('WINDOWS'): todo=range(len(PANOS))
     elif mode=='pano' and env('NAMES'): todo=[i for i,P_ in enumerate(PANOS) if f'{P_[0]}_{P_[1]}' in env('NAMES').split(',')]   # NAMES=ph_living,N.36.01_living
     else: todo=[int(x) for x in env('ONLY').split(',')] if env('ONLY') else range(fa,fb)   # ONLY=3,9: just these pictures
@@ -134,7 +131,7 @@ def film_render():
             a_,k_,_,p_,o_,_=PANOS[i]; p_=RS([float(x) for x in env('AT').split(',')]) if env('AT') else p_; cam.data.type='PANO'; cam.data.panorama_type='EQUIRECTANGULAR'; cam.location=p_; cam.rotation_euler=(math.pi/2,0,(o_ if env('WINDOWS') else 0)-math.pi/2); r.filepath=f'{NAME}{a_}_{k_}.{ext}'; bpy.ops.render.render(write_still=True); continue
         if mode=='door': c_=__import__('json').load(open(env('CAMLIST')))[i]; p,l=Vector(c_[:3]),c_[7]; cam.rotation_euler=__import__('mathutils').Quaternion(c_[3:7]).to_euler()
         elif mode in ('riser','topr'): p,q_,l=riser_pose(NRB-1 if mode=='topr' else i); cam.rotation_euler=q_.to_euler()
-        else: p,t_,l=rise_pose(NRISE-1 if mode=='top' else i) if mode in ('rise','top') else fly_pose(i) if mode=='fly' else fly_pose(i,RK,RT) if mode=='flyr' else ring_pose(i) if mode=='ring' else arrive_pose(i); cam.rotation_euler=(t_-p).to_track_quat('-Z','Y').to_euler()
+        else: p,t_,l=rise_pose(NRISE-1 if mode=='top' else i) if mode in ('rise','top') else fly_pose(i) if mode=='fly' else fly_pose(i,RK,RT) if mode=='flyr' else ring_pose(i); cam.rotation_euler=(t_-p).to_track_quat('-Z','Y').to_euler()
         cam.location=p; cam.data.lens=l; r.filepath=f'{NAME}{i:03d}.{ext}'
         if mode in ('top','topr'): cutaway(p); env('DEPTH') and depth_only(); r.filepath=NAME+(('pn' if env('LIT')=='N' else 'ph') if mode=='top' else 'rs')+'.'+ext
         CAMS_[i]=[round(v_,4) for v_ in (*cam.location,*cam.rotation_euler.to_quaternion(),cam.data.lens)]

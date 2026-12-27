@@ -1,6 +1,6 @@
 // Tower site. Every picture is rendered in Blender; this page only plays them. One screen, no scrolling.
-// 1. The page opens on the first picture of the arrival: the towers and the shore from the south-east, with the headline. Scrolling moves the camera round until it faces the towers from the ocean.
-// 2. From there it is an interface: dragging or scrolling turns the building, all the way round and either way, through a ring of pictures (scrolling never goes back to the opening; the logo does), every apartment lights under the mouse, one home at a time.
+// 1. The page opens facing the towers from the ocean, with the headline above the card.
+// 2. It is an interface from the first moment: dragging or scrolling turns the building, all the way round and either way, through a ring of pictures (the logo turns it back to the front), every apartment lights under the mouse, one home at a time.
 //    Its card carries a small plan of the floor: where the home is, where the lifts are, and which door is its own.
 // 3. The penthouse and the bridge residence can be entered, both the same way. The ring turns to the front, the flight goes up to the apartment,
 //    the camera rises above it and what covers it goes away. The penthouse: up to the tower top, above it, and the roof fades. The bridge residence: straight up and over
@@ -22,12 +22,15 @@ const $ = s => document.querySelector(s)
 const [M, PAN, PLP, PLN, PLB, CAMS] = await Promise.all(['/film/meta.json', '/pano/panos.json', '/plan/ph.json', '/plan/pn.json', '/plan/rs.json', '/sea/cams.json'].map(u => fetch(u).then(r => r.json())))
 const PL = { PH: PLP, PN: PLN, BR: PLB }   // for each apartment that opens from above: its points, its captions, and where its flight hands over to the rise
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = x => { x = clamp(x); return x * x * (3 - 2 * x) }
-const wait = ms => new Promise(r => setTimeout(r, ms)), next = () => new Promise(requestAnimationFrame)
+// How long every movement takes, in thousandths of a second. Bigger numbers make it calmer. Half of these numbers is brisk, twice as much is slow and stately.
+const MS = { up: 1550, crane: 1850, down: 900, roof: 450, deck: 600, close: 260, swap: 520, into: 1200, out: 950, lobbyIn: 1600, lobbyOut: 1250, turn: 560 }
+const glide = k => { const r = .28, v = 1 / (1 - r); k = clamp(k); return k < r ? v * k * k / 2 / r : k > 1 - r ? 1 - v * (1 - k) ** 2 / 2 / r : v * (k - r / 2) }   // sets off and lands softly, and goes at one speed in between
+const next = () => new Promise(requestAnimationFrame)
 
 // ---------- pictures ----------
 const sea = makeSea($('#sea'), CAMS)   // the waves, drawn live over whichever picture is on screen
 const seq = (dir, n) => { const s = { dir, n, im: [], got: [] }; s.load = () => { if (!s.im.length) for (let i = 0; i < n; i++) { const im = new Image(); s.got[i] = new Promise(r => { im.onload = im.onerror = r }); im.src = `/film/${dir}/${String(i).padStart(3, '0')}.jpg`; im.sea = [dir, i]; s.im[i] = im } return Promise.all(s.got) }; return s }
-const ARR = seq('arrive', M.NA), RING = seq('ring', M.NR), FLY = { PH: seq('fly_ph', PL.PH.F0 + 1) }, RISE = { PH: seq('rise_ph', PL.PH.NRISE), BR: seq('rise_rs', PL.BR.NRISE) }
+const RING = seq('ring', M.NR), FLY = { PH: seq('fly_ph', PL.PH.F0 + 1) }, RISE = { PH: seq('rise_ph', PL.PH.NRISE), BR: seq('rise_rs', PL.BR.NRISE) }
 RISE.PN = RISE.PH   // the two penthouses share the way up; from above, the one being looked at is lit and the other has its lights down
 const TOP = { PH: new Image(), PN: new Image(), BR: new Image() }, TOPSRC = { PH: '/plan/ph.jpg', PN: '/plan/pn.jpg', BR: '/plan/rs.jpg' }, topReady = {}   // each apartment from above with its cover left out; loaded after the building pictures
 TOP.PH.sea = ['top', 0]; TOP.PN.sea = ['top', 1]; TOP.BR.sea = ['top', 2]   // the water seen from above
@@ -102,8 +105,8 @@ const HIGH = .8, soft = a => Math.abs(a) <= HIGH ? a : Math.sign(a) * (HIGH + (M
 function look() { const c = Math.cos(view.pitch); pCam.lookAt(c * Math.cos(view.yaw), Math.sin(view.pitch), -c * Math.sin(view.yaw)) }
 const into = makeInto(gl), tanOf = () => Math.tan(pCam.fov * Math.PI / 360) * 1.6   // the flight from the open apartment into a room, and out of it; half the width of what the eye sees
 async function room(apt, key, p = PAN.find(q => q.apt === apt && q.key === key)) {   // makes a standing point ready: its picture, and the waves outside its windows
-  const [o, w] = await Promise.all([into.room(`${apt}_${key}`, !!OWN[apt]), apt === 'lb' ? null : into.mask(`/sea/pano/${apt}_${key}.png`).catch(() => null)])
-  const u = under.material.uniforms; if (u.sea.value !== u.none.value) u.sea.value.dispose(); u.map.value = o.y; u.col.value = o.c; u.yc.value = 1; u.sea.value = w || u.none.value; u.eye.value.set(...p.at); u.opacity.value = 1; into.hold(`${apt}_${key}`); return o
+  const o = await into.room(`${apt}_${key}`, 0, !!OWN[apt])
+  const u = under.material.uniforms; u.map.value = o.y; u.col.value = o.c; u.yc.value = 1; u.sea.value = o.m || u.none.value; u.eye.value.set(...p.at); u.opacity.value = 1; into.hold(`${apt}_${key}`); return o
 }
 function lens(p) { pCam.fov = p.fov === 78.6 ? FOV : 2 * Math.atan(Math.tan(p.fov * Math.PI / 360) / 1.6) * 180 / Math.PI; pCam.updateProjectionMatrix() }   // halls and small rooms are looked at a little wider
 function stand(yaw, pitch) { view.vy = view.vp = 0; view.held = false; view.auto = null; view.wy = view.yaw = yaw; view.wp = view.pitch = pitch; look() }
@@ -116,7 +119,7 @@ function paint() { if (mode === 'inside') { under.material.uniforms.t.value = pe
 
 // ---------- state ----------
 const cls = document.body.classList
-let mode = 'hero', turn = 0, turnWant = 0, vel = 0, hot = null, drag = null, moved = 0, inId = null, tab = 'homes', pinned = null, homeward = false
+let mode = 'orbit', turn = 0, turnWant = 0, vel = 0, hot = null, drag = null, moved = 0, inId = null, tab = 'homes', pinned = null
 const FACING = ['From the ocean', 'From the park', 'From the bay', 'From the coast']
 const COUNT = homes.filter(m => m.userData.plan).length   // every home has a plan on its card; the club, the gym and the lobby do not
 // What the card says while no home is under the mouse. The menu chooses which.
@@ -128,7 +131,7 @@ const IDLE = {
   ask: () => ({ eyebrow: 'By appointment', name: 'Book a viewing', hint: '' }),
 }
 function setInfo(h) {
-  $('#i-form').hidden = !!h || tab !== 'ask'; const c = h || IDLE[tab]()
+  cls.toggle('idle', !h && tab === 'homes'); $('#i-form').hidden = !!h || tab !== 'ask'; const c = h || IDLE[tab]()
   $('#i-eyebrow').textContent = c.eyebrow; $('#i-title').textContent = c.name; $('#i-plan').innerHTML = c.plan ? floorplan(...c.plan) : ''; $('#i-plan').classList.toggle('tall', c.id === 'BR')
   $('#i-rows').innerHTML = (c.rows || []).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')
   $('#i-hint').textContent = c.hint ?? (c.id ? 'Select to enter.' : '')
@@ -143,7 +146,7 @@ function towardPlan(e) {   // the mouse has left the home: is it on its way to t
   const C = [[l, t], [innerWidth, t], [innerWidth, innerHeight], [l, innerHeight]].map(([x, y]) => ({ x, y })), turn3 = (a, b) => (b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)
   return C.some((c, i) => { const d = C[(i + 1) % 4], s = [turn3(exit, c), turn3(c, d), turn3(d, exit)]; return s.every(v => v >= 0) || s.every(v => v <= 0) })
 }
-function light(m) { m = m || pinned; if (m === hot) return; hot = m; if (m?.userData.id === 'LB') lobbyReady(); if (OWN[m?.userData.id]) into.room(`${m.userData.id}_${OWN[m.userData.id].rooms[0].key}`, true).catch(() => {}); lit.visible = !!m; if (m) { lit.geometry = m.geometry; rim.geometry = m.userData.rim ??= new THREE.EdgesGeometry(m.geometry, 40) } cls.toggle('hot', !!m && m !== pinned); setInfo(m && m.userData); showPlan(m && m.userData); paint() }
+function light(m) { m = m || pinned; if (m === hot) return; hot = m; if (m?.userData.id) prepare(m.userData.id); lit.visible = !!m; if (m) { lit.geometry = m.geometry; rim.geometry = m.userData.rim ??= new THREE.EdgesGeometry(m.geometry, 40) } cls.toggle('hot', !!m && m !== pinned); setInfo(m && m.userData); showPlan(m && m.userData); paint() }
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2()
 function pick(e) { const r = gl.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ptr, cam); const h = ray.intersectObjects(homes, false)[0]; return h ? h.object : null }
 
@@ -152,7 +155,7 @@ const compass = i => { $('#compass').style.setProperty('--turn', i / M.NR); cons
 const TURN = .42, GLIDE = .93, FAST = 100, LEAD = 12   // FAST: the most pictures a second it turns, faster than that the eye sees jumps; LEAD: how many pictures the turn may still have to go when the scrolling stops
 let drawnAt = null
 // At rest the towers are shown sharper: a picture half as wide again, made for the still view only, comes in softly over the moving one. In motion the lighter pictures play.
-const REST = { ring: [], arrive: [] }, rest = { key: '', im: null, k: 0, t: 0 }
+const REST = { ring: [] }, rest = { key: '', im: null, k: 0, t: 0 }
 const restOf = (dir, i) => { const q = REST[dir], im = q[i] ??= Object.assign(new Image(), { src: `/film/${dir}_rest/${String(i).padStart(3, '0')}.jpg` }); im.ok ??= im.decode().then(() => { im.ready = true }, () => { delete q[i] }); const kept = Object.keys(q); if (kept.length > 6) delete q[kept.find(n => +n !== i && +n !== 0)]; return im }
 function sharpen(dir, i, under, dt) {   // called every frame while the camera stands still on picture i
   const key = dir + i; if (rest.key !== key) Object.assign(rest, { key, im: null, k: 0, t: 0 })
@@ -167,9 +170,7 @@ function showTurn(t) {   // the building at any angle: between two pictures the 
   if (!sea.turnTo('ring', a, { dir: way, speed: Math.abs(go) * 60 })) { draw(RING.im[i]); if (f > .02) { ctx.globalAlpha = f; draw(RING.im[(i + 1) % M.NR]); ctx.globalAlpha = 1; sea.show('ring', a, RING.im[i]) } }
   aim(a); paint(); sea.draw(); compass(Math.round(a) % M.NR); drawnAt = t; rest.key = ''
 }
-// The opening. p: how far the camera has come, 0 the first picture, 1 facing the towers. SWIPE: how much scroll the whole way takes. PACE: the fastest it may go, in pictures a second.
-const SWIPE = 1100, PACE = 32
-let p = 0, pWant = 0, pv = 0, pDir = 0, pShown = -1, before = 0, lastWheel = 0, swipe = 0, locked = false, ringReady = false
+let before = 0, lastWheel = 0
 function land(i, dt) {   // the turn has come to rest on picture i: the picture itself takes over, and then its sharper one
   const im = RING.im[i]; if (landed === i) return sharpen('ring', i, im, dt); if (im.landing) return
   if (sea.bent && !sea.sharp && (landing += dt) < .8) return   // wait for the sharper picture to have come in
@@ -177,25 +178,12 @@ function land(i, dt) {   // the turn has come to rest on picture i: the picture 
   const go = () => { im.landing = false; if (mode !== 'orbit' || drag || turn !== drawnAt || ((turn % M.NR) + M.NR) % M.NR !== i) return; draw(im); landed = i; if (sharp && fine.ready) { ctx.drawImage(fine, rect.x, rect.y, rect.w, rect.h); Object.assign(rest, { key: 'ring' + i, im: fine, k: 1, t: 1 }) } }
   Promise.all([im.decode(), fine.ok]).then(go, go)
 }
-function showHero() {   // on the way, too, every angle between two pictures is worked out
-  const a = p * (M.NA - 1), i = Math.floor(a), f = a - i; if (p === 0 || !sea.turnTo('arrive', a, { dir: pDir || 1, loop: false, speed: 99 })) { draw(ARR.im[i]); if (f > .02) { ctx.globalAlpha = f; draw(ARR.im[i + 1]); ctx.globalAlpha = 1; sea.show('arrive', a, ARR.im[i]) } }
-  sea.draw(); document.body.style.setProperty('--p', p.toFixed(4)); pShown = p; rest.key = '' }
-function toFront() { pDir = 1; pWant = 1; lastWheel = 0 }
-function toHero() { pinned = null; setTab('homes'); light(null); mode = 'hero'; cls.remove('orbit', 'hot'); cls.add('hero'); turn = turnWant = vel = 0; homeward = false; p = 1; pv = 0; pDir = -1; pWant = 0; pShown = -1 }   // from the front of the towers back to the opening picture
-function heroStep(dt) {
-  if (pDir && performance.now() - lastWheel > 160) pWant = pDir > 0 ? 1 : 0   // once set moving, the camera finishes the way by itself
-  const top = PACE / (M.NA - 1); pv += (clamp((pWant - p) * 4, -top, top) - pv) * (1 - Math.exp(-dt * 16)); p = sea.reach('arrive', p * (M.NA - 1), clamp(p + pv * dt) * (M.NA - 1), false) / (M.NA - 1); if (Math.abs(pWant - p) < .0015 && Math.abs(pv) < .02) { p = pWant; pv = 0; if (p === 0) pDir = 0 }
-  if (p !== pShown) showHero(); else if (p === 0) sharpen('arrive', 0, ARR.im[0], dt)
-  if (p === 1 && pWant === 1 && ringReady) { cls.remove('hero'); locked = true; toOrbit() }   // the last arrival picture and ring picture 0 share one camera, so nothing jumps
-}
 function tick(ms = performance.now()) {
   const dt = Math.min(.05, (ms - before) / 1000); before = ms
-  if (mode === 'hero') heroStep(dt)
   if (mode === 'orbit') {
     const g = dt * 60; if (!drag) { turnWant += vel * g; vel *= GLIDE ** g; if (Math.abs(vel) < .015 && performance.now() - lastWheel > 160) { vel = 0; const r = Math.round(turnWant), off = r - turnWant; turnWant = Math.abs(off) < .004 ? r : turnWant + off * (1 - .88 ** g) } }   // it comes to rest exactly on a picture
     const to = turn + clamp((turnWant - turn) * (1 - .8 ** g), -FAST * dt, FAST * dt); turn = sea.reach('ring', turn, Math.abs(turnWant - to) < .004 ? turnWant : to)   // counted in seconds, so a late picture does not change the speed
     if (turn !== drawnAt || sea.coming) showTurn(turn); else if (!drag && turn === turnWant && Number.isInteger(turn)) { land(((turn % M.NR) + M.NR) % M.NR, dt) }
-    if (homeward && Math.abs(turnWant - turn) < .3) toHero()
   } else if (mode === 'inside') {
     if (view.auto) { const u = view.auto, k = ease((performance.now() - u.t0) / u.ms); view.wy = u.y0 + u.dy * k; view.wp = u.p0 + u.dp * k; if (k >= 1) view.auto = null }
     else if (!drag) {   // let go: it leaves the hand at the hand's own speed and slows down; counted in seconds, so a late picture does not change the speed
@@ -204,33 +192,31 @@ function tick(ms = performance.now()) {
     }
     const k = view.held ? 1 : 1 - Math.exp(-dt / .055); view.yaw += (view.wy - view.yaw) * k; view.pitch += (view.wp - view.pitch) * k; look(); paint()   // in the hand the picture is the hand; only the trackpad and the opening turn are eased
   }
-  into.pump(); sea.draw(true); requestAnimationFrame(tick)   // the sea never stops, whatever else is standing still
+  into.pump(mode !== 'fly'); sea.draw(true); requestAnimationFrame(tick)   // the sea never stops, whatever else is standing still
 }
 addEventListener('wheel', e => {
   e.preventDefault(); const now = performance.now(), across = Math.abs(e.deltaX) > Math.abs(e.deltaY), d = clamp(across ? e.deltaX : e.deltaY, -90, 90)
-  if (now - lastWheel > 180 || d * swipe < 0 || Math.abs(d) > Math.abs(swipe) * 1.5 + 4) locked = false; lastWheel = now; swipe = d; if (locked) return   // what is left of a swipe after the camera has arrived does not turn the towers; a new swipe, or one the other way, does at once
+  lastWheel = now
   const step = d / innerWidth * M.NR * TURN
-  if (mode === 'hero') { pDir = Math.sign(d) || pDir; pWant = clamp(pWant + d / SWIPE) }
-  else if (mode === 'orbit') { turnWant = clamp(turnWant + step, turn - LEAD, turn + LEAD); vel = 0; homeward = false; light(null) }   // two fingers on the trackpad, or the wheel, turn the towers round and round, either way
+  if (mode === 'orbit') { turnWant = clamp(turnWant + step, turn - LEAD, turn + LEAD); vel = 0; light(null) }   // two fingers on the trackpad, or the wheel, turn the towers round and round, either way
   else if (mode === 'inside') { view.auto = null; view.vy = view.vp = 0; view.held = false; view.wy -= clamp(e.deltaX, -240, 240) * .0011; view.wp = clamp(view.wp + clamp(e.deltaY, -240, 240) * .0009, -HIGH, HIGH) }
 }, { passive: false })
-addEventListener('keydown', e => { if (e.target.closest('input') || e.key === ' ' && e.target.closest('button')) return; if (['ArrowDown', 'PageDown', ' '].includes(e.key) && mode === 'hero') toFront(); else if (mode === 'orbit' && ['ArrowDown', 'PageDown', 'ArrowUp', 'PageUp'].includes(e.key)) { turnWant = Math.round(turnWant) + (e.key.endsWith('Down') ? 4 : -4); vel = 0; homeward = false; light(null) } })   // the keys that scroll a page do what scrolling does
-stage.addEventListener('pointerdown', e => { if (mode === 'hero') toFront(); if (mode !== 'orbit') return; homeward = false; if (tab === 'ask') setTab('homes'); drag = { x: e.clientX, t: turnWant, at: 0 }; moved = 0; vel = 0; stage.setPointerCapture(e.pointerId); document.body.classList.add('drag') })
+addEventListener('keydown', e => { if (e.target.closest('input') || e.key === ' ' && e.target.closest('button')) return; if (mode === 'orbit' && ['ArrowDown', 'PageDown', 'ArrowUp', 'PageUp'].includes(e.key)) { turnWant = Math.round(turnWant) + (e.key.endsWith('Down') ? 4 : -4); vel = 0; light(null) } })   // the keys that scroll a page do what scrolling does
+stage.addEventListener('pointerdown', e => { if (mode !== 'orbit') return; if (tab === 'ask') setTab('homes'); drag = { x: e.clientX, t: turnWant, at: 0 }; moved = 0; vel = 0; stage.setPointerCapture(e.pointerId); document.body.classList.add('drag') })
 stage.addEventListener('pointermove', e => {
   if (mode !== 'orbit') return
   if (drag) { const dx = e.clientX - drag.x; moved = Math.max(moved, Math.abs(dx)); const t = drag.t - dx / innerWidth * M.NR * TURN; vel = clamp(t - turnWant, -.7, .7); drag.at = performance.now(); turnWant = t; if (moved > 4) light(null) } else if (tab !== 'ask') { const m = pick(e); if (m) exit = { x: e.clientX, y: e.clientY }; if (m || !towardPlan(e)) light(m) }
 })
 stage.addEventListener('pointerup', e => { if (mode !== 'orbit') return; document.body.classList.remove('drag'); const was = drag; drag = null; if (was && performance.now() - was.at > 90) vel = 0; if (was && moved <= 4) { vel = 0; const m = pick(e); if (m && m.userData.id) enter(m.userData.id); else light(m) } })
 stage.addEventListener('pointerleave', e => { if (mode === 'orbit' && !drag && !(e.relatedTarget && hp.contains(e.relatedTarget))) light(null) })
-document.querySelectorAll('.stat').forEach(e => { e.textContent = COUNT })
 // ---------- the menu: it speaks through the building and the same card, there is no list ----------
 // Residences: the towers. Amenities: everything shared lights up. Inquire: a short form, sent nowhere.
 function setTab(k) { tab = k; pinned = k === 'club' ? club : null; document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === k)); hot = undefined; light(null) }
-document.querySelectorAll('#nav button').forEach(b => { b.onclick = () => { if (mode !== 'hero' && mode !== 'orbit') return; const k = b.dataset.tab; homeward = false; setTab(k); if (mode === 'hero') toFront() } })
+document.querySelectorAll('#nav button').forEach(b => { b.onclick = () => { if (mode === 'orbit') setTab(b.dataset.tab) } })
 $('#i-form').onsubmit = e => { e.preventDefault(); $('#i-title').textContent = 'Thank you'; $('#i-hint').textContent = 'We will be in touch.'; $('#i-form').hidden = true; $('#i-form').reset() }
 $('#mark').innerHTML = logo('ASHIKA TOWER')
-function goHome() { light(null); vel = 0; turnWant = Math.round(turn / M.NR) * M.NR; homeward = true }   // back to the front, then back to the opening
-$('#mark').onclick = () => { if (mode === 'orbit') goHome(); else if (mode === 'hero') { pDir = -1; pWant = 0; lastWheel = 0 } else if (mode !== 'fly') $('#back').click() }
+function goHome() { setTab('homes'); vel = 0; turnWant = Math.round(turn / M.NR) * M.NR }   // back to how the page opened
+$('#mark').onclick = () => { if (mode === 'orbit') goHome(); else if (mode !== 'fly') $('#back').click() }
 const glc = gl.domElement   // inside, dragging looks round
 glc.addEventListener('pointerdown', e => { if (mode !== 'inside') return; view.auto = null; view.vy = view.vp = 0; view.wy = view.yaw; view.wp = view.pitch; view.held = true; drag = { x: e.clientX, y: e.clientY, yaw: view.yaw, pitch: view.pitch, way: [[e.timeStamp, view.yaw, view.pitch]] }; glc.setPointerCapture(e.pointerId); document.body.classList.add('drag') })
 glc.addEventListener('pointermove', e => {
@@ -246,16 +232,21 @@ glc.addEventListener('pointerup', letGo); glc.addEventListener('pointercancel', 
 
 // ---------- going in and coming back ----------
 const NAMES = { PH: [NAME.PH, `Level ${M.floors[0]}, north tower, south half`, 'ph'], PN: [NAME.PN, `Level ${M.floors[0]}, north tower, north half`, 'pn'], BR: ['The Bridge Residence', `Level ${M.FB + 2}, under the sky pool`, 'rs'], LB: ['The Lobby', 'Ground floor, from the road', 'lb'] }
-async function play(s, a, b, fps) {   // a flight, from picture a to picture b, either way, `fps` pictures a second; every place between two pictures is worked out from both (between.js), so it moves on every frame of the screen
-  await sea.fetchAll(s.dir); s.im[b].decode().catch(() => {}); const dir = Math.sign(b - a); let x = a, t = performance.now()
+async function play(ms, ...legs) {   // one flight through one or more sequences, each [sequence, from picture a, to picture b], in `ms`; every place between two pictures is worked out from both (between.js), so it moves on every frame of the screen
+  await Promise.all(legs.map(([s]) => sea.fetchAll(s.dir))); const [last, , end] = legs[legs.length - 1]; last.im[end].decode().catch(() => {})
+  const long = legs.map(([, a, b]) => Math.abs(b - a)), all = long.reduce((n, l) => n + l, 0); let k = 0, leg = 0, gone = 0, x = legs[0][1], t = performance.now()   // gone: how many pictures the finished legs had
   for (;;) {
-    if (x === b) { draw(s.im[b]); sea.draw(); return }
+    const [s, a, b] = legs[leg], dir = Math.sign(b - a)
+    if (x === b && leg === legs.length - 1) { draw(s.im[b]); sea.draw(); return }
     if (!sea.turnTo(s.dir, x, { dir, loop: false, speed: 99 })) draw(s.im[Math.round(x)]); sea.draw(); await next()
-    const now = performance.now(), go = x + dir * Math.min(.05, (now - t) / 1000) * fps; t = now; x = sea.reach(s.dir, x, dir > 0 ? Math.min(b, go) : Math.max(b, go), false)
+    const now = performance.now(); k = Math.min(1, k + Math.min(50, now - t) / ms); t = now; let to = glide(k) * all - gone
+    if (x === b) { gone += long[leg]; to -= long[leg]; leg++; x = legs[leg][1] }
+    const [s2, a2, b2] = legs[leg], d2 = Math.sign(b2 - a2), want = k === 1 ? b2 : a2 + d2 * clamp(to, 0, long[leg]); x = sea.reach(s2.dir, x, want, false)
+    if (x !== want) { const at = (gone + Math.abs(x - a2)) / all; let lo = 0, hi = k; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (glide(m) < at) lo = m; else hi = m } k = hi }   // a picture was late: it goes on from where it is, and does not jump
   }
 }
 const LAST = () => RISE[inId].im[RISE[inId].n - 1]
-function toOrbit(i = 0) { cls.remove('fly', 'inside', 'plan'); turn = turnWant = i; vel = 0; showTurn(i); for (const s of ['fly_ph', 'rise_ph', 'rise_rs']) sea.drop(s); if (i === 0) sea.near('arrive', M.NA - 1, -1, false); mode = 'orbit'; cls.add('orbit'); setInfo(null); paint(); glc.style.opacity = 1 }
+function toOrbit(i = 0) { cls.remove('fly', 'inside', 'plan'); turn = turnWant = i; vel = 0; showTurn(i); for (const s of ['fly_ph', 'rise_ph', 'rise_rs']) sea.drop(s); mode = 'orbit'; cls.add('orbit'); setInfo(null); paint(); glc.style.opacity = 1 }
 function setPins(id) {   // the numbered points and the small captions of one apartment; made before the plan shows, so they can fade in one after another
   $('#pins').innerHTML = PL[id].pins.map((p, i) => `<button class="pin${rect.x + p.x * rect.w > stage.width * .74 ? ' l' : ''}" data-k="${p.key}" style="left:${p.x * 100}%;top:${p.y * 100}%;--i:${i}"><i>${String(i + 1).padStart(2, '0')}</i><span>${p.title}</span></button>`).join('')
     + (PL[id].labels || []).map((l, i) => `<em class="tag" style="left:${l.x * 100}%;top:${l.y * 100}%;--i:${i}">${l.text}</em>`).join('')
@@ -264,15 +255,26 @@ function setPins(id) {   // the numbered points and the small captions of one ap
 }
 const NEXT = { PH: 'PN', PN: 'PH' }
 async function swap(id) {   // from one penthouse to its neighbour: the lights go down in one and up in the other
-  if (mode !== 'plan') return; mode = 'fly'; const from = TOP[inId]; cls.remove('plan'); cls.add('fly'); $('#inside').style.opacity = 0; await needTop(id); inId = id; setPins(id); await dissolve(from, TOP[id], 900); toPlan()
+  if (mode !== 'plan') return; mode = 'fly'; const from = TOP[inId]; cls.remove('plan'); cls.add('fly'); $('#inside').style.opacity = 0; await needTop(id); inId = id; setPins(id); await dissolve(from, TOP[id], MS.swap); toPlan()
+}
+async function rooms(id) {   // every room of the open apartment is made ready, one after another, so that a click on a number goes in at once
+  for (const { key } of PL[id].pins) { if (inId !== id || mode === 'orbit') return; await into.room(`${NAMES[id][2]}_${key}`, 1).catch(() => {}) }
 }
 function toPlan() {   // the apartment open, from above
   if (inId === 'BR') sea.near('rise_rs', RISE.BR.n - 1, -1, false); else { sea.near('fly_ph', PL[inId].F0, -1, false); sea.near('rise_ph', RISE.PH.n - 1, -1, false) }   // the way back is made ready
-  into.plan(NAMES[inId][2]).catch(() => {}); into.warm(); mode = 'plan'; cls.remove('fly', 'inside'); cls.add('plan'); glc.style.opacity = 0; draw(TOP[inId])
+  into.plan(NAMES[inId][2]).catch(() => {}); into.warm(); mode = 'plan'; rooms(inId); cls.remove('fly', 'inside'); cls.add('plan'); glc.style.opacity = 0; draw(TOP[inId])
   $('#in-title').textContent = NAMES[inId][0]; $('#in-eyebrow').textContent = NAMES[inId][1]; $('#in-hint').textContent = 'Choose a room'; $('#back').innerHTML = '&larr;&ensp;Back to the towers'; $('#inside').style.opacity = 1
 }
-async function turnRing(to) { to += Math.round((turn - to) / M.NR) * M.NR; while (Math.abs(turn - to) > .5) { turn = sea.reach('ring', turn, turn + Math.sign(to - turn) * Math.min(1.6, Math.abs(to - turn))); if (Math.abs(turn - to) <= .5) turn = to; showTurn(turn); await next() } }   // turn the building to picture `to`, the short way
+async function turnRing(to) {
+  to += Math.round((turn - to) / M.NR) * M.NR; const from = turn, ms = 140 + MS.turn * Math.abs(to - from) / (M.NR / 2), t0 = performance.now(); if (Math.abs(to - from) < .02) return
+  while (turn !== to) { turn = sea.reach('ring', turn, from + (to - from) * glide((performance.now() - t0) / ms)); showTurn(turn); await next() }
+}   // turn the building to picture `to`, the short way
 const LBI = M.NR / 2   // the picture seen from the bay, facing the lobby
+function prepare(id) {   // the mouse is on a home that can be entered: its flight is unpacked now, so that a click sets off at once
+  if (OWN[id]) return void into.room(`${id}_${OWN[id].rooms[0].key}`, 0, true).catch(() => {}); if (id === 'LB') return lobbyReady(); if (mode !== 'orbit') return
+  if (id === 'BR') { for (const s of ['fly_ph', 'rise_ph']) sea.drop(s); sea.near('rise_rs', 0, 1, false) } else { sea.drop('rise_rs'); sea.near('rise_ph', 0, 1, false); sea.near('fly_ph', 0, 1, false) }
+  needTop(id); into.warm(); into.plan(NAMES[id][2]).catch(() => {})
+}
 const lobbyReady = () => { into.warm(); into.plan('lb').catch(() => {}); into.room('lb_lobby').catch(() => {}) }   // its pictures start loading when the mouse comes to it
 async function lobby() {   // from the road, straight in through the front doors
   mode = 'fly'; inId = 'LB'; here = PAN.find(q => q.apt === 'lb'); light(null); cls.remove('orbit', 'hot'); cls.add('fly'); lit.visible = false; paint(); lobbyReady(); await turnRing(LBI); glc.style.opacity = 0
@@ -282,12 +284,12 @@ async function lobby() {   // from the road, straight in through the front doors
 async function enter(id) {
   if (id === 'LB') return lobby()
   if (OWN[id]) return openOwn(id)
-  mode = 'fly'; inId = id; light(null); cls.remove('orbit', 'hot'); cls.add('fly'); lit.visible = false; paint(); setPins(id); await Promise.all([id === 'BR' ? 0 : FLY.PH.load(), RISE[id].load(), needTop(id), id === 'BR' ? 0 : sea.fetchAll('fly_ph'), sea.fetchAll(RISE[id].dir)])
-  sea.drop('arrive'); if (id !== 'BR') sea.near('fly_ph', 0, 1, false); sea.near(RISE[id].dir, 0, 1, false)
+  mode = 'fly'; inId = id; light(null); cls.remove('orbit', 'hot'); cls.add('fly'); lit.visible = false; paint(); setPins(id); await Promise.all([id === 'BR' ? 0 : FLY.PH.load(), RISE[id].load(), needTop(id), id === 'BR' ? 0 : sea.fetchAll('fly_ph'), sea.fetchAll(RISE[id].dir)]); into.warm(); into.plan(NAMES[id][2]).catch(() => {})
+  if (id !== 'BR') sea.near('fly_ph', 0, 1, false); sea.near(RISE[id].dir, 0, 1, false)
   await turnRing(0)   // turn to the front first
   turn = turnWant = 0; glc.style.opacity = 0
-  if (id === 'BR') { await play(RISE.BR, 0, RISE.BR.n - 1, 24); draw(DECK); await wait(200); await dissolve(DECK, TOP.BR, 1500) }   // straight up over both towers, down to the pool, and the pool quietly fades away
-  else { await play(FLY.PH, 0, PL[id].F0, 26); await play(RISE[id], 0, RISE[id].n - 1, 26); await dissolve(LAST(), TOP[id], 800) }   // up to the apartment, above it, and its roof fades away
+  if (id === 'BR') { await play(MS.crane, [RISE.BR, 0, RISE.BR.n - 1]); draw(DECK); await dissolve(DECK, TOP.BR, MS.deck) }   // straight up over both towers, down to the pool, and the pool quietly fades away
+  else { await play(MS.up, [FLY.PH, 0, PL[id].F0], [RISE[id], 0, RISE[id].n - 1]); await dissolve(LAST(), TOP[id], MS.roof) }   // up to the apartment, above it, and its roof fades away
   toPlan()
 }
 let here = null   // the standing point one is at
@@ -295,17 +297,17 @@ const covered = () => { ctx.fillStyle = '#0b0c10'; ctx.fillRect(0, 0, stage.widt
 async function through(id, p, from) {   // one movement between the open apartment (0) and the standing point p (1); back out it starts from wherever one is looking
   const apt = NAMES[id][2], planO = await into.plan(apt); let ready = null; const got = from ? into.room(`${apt}_${p.key}`) : room(apt, p.key); got.then(o => { ready = o })
   if (from) await got; else { lens(p); stand(p.yaw, p.pitch) }
-  const turnBy = into.start({ topK: apt, cam0: id === 'LB' ? CAMS.ring[LBI] : CAMS.top[['PH', 'PN', 'BR'].indexOf(id)], planO, roomO: ready, at: p.at, yaw: view.yaw, pitch: view.pitch, tan: tanOf() }), ms = (from ? 1700 : 2300) + 350 * turnBy / Math.PI + (id === 'LB' ? 900 : 0); let k = from, t = performance.now(), pace = from, seen = from
+  const turnBy = into.start({ topK: apt, cam0: id === 'LB' ? CAMS.ring[LBI] : CAMS.top[['PH', 'PN', 'BR'].indexOf(id)], planO, roomO: ready, at: p.at, yaw: view.yaw, pitch: view.pitch, tan: tanOf() }), ms = (id === 'LB' ? from ? MS.lobbyOut : MS.lobbyIn : from ? MS.out : MS.into) + 200 * turnBy / Math.PI; let k = from, t = performance.now(), pace = from, seen = from
   into.draw(k); glc.style.transition = 'none'; glc.style.opacity = seen
   for (;;) {
     await next(); const now = performance.now(), dt = Math.min(34, now - t); t = now; if (ready && !from) into.give(ready)
-    pace += ((ready || !into.needs(k) ? 1 : 0) - pace) * (1 - Math.exp(-dt / 90)); k = clamp(k + (from ? -1 : 1) * dt / ms * pace); into.draw(k); if (seen < 1) { seen = Math.min(1, seen + dt / 110); glc.style.opacity = seen }   // the live waves fade out under it
+    pace += ((ready || !into.needs(k) ? 1 : 0) - pace) * (1 - Math.exp(-dt / 65)); k = clamp(k + (from ? -1 : 1) * dt / ms * pace); into.draw(k); if (seen < 1) { seen = Math.min(1, seen + dt / 90); glc.style.opacity = seen }   // the live waves fade out under it
     if (k === 1 - from) break
   }
   glc.style.transition = ''
 }
 async function faceBack(p) {   // the head turns to where it looked on the way in
-  const y0 = view.yaw, p0 = view.pitch, dy = p.yaw + Math.round((y0 - p.yaw) / 2 / Math.PI) * 2 * Math.PI - y0, dp = p.pitch - p0, by = Math.hypot(dy, dp), t0 = performance.now(), ms = by < .02 ? 0 : 260 + 640 * by / Math.PI
+  const y0 = view.yaw, p0 = view.pitch, dy = p.yaw + Math.round((y0 - p.yaw) / 2 / Math.PI) * 2 * Math.PI - y0, dp = p.pitch - p0, by = Math.hypot(dy, dp), t0 = performance.now(), ms = by < .02 ? 0 : 170 + 400 * by / Math.PI
   for (;;) { const k = ms ? clamp((performance.now() - t0) / ms) : 1; view.yaw = y0 + dy * ease(k); view.pitch = p0 + dp * ease(k); look(); under.material.uniforms.t.value = performance.now() / 1000 * SPEED + 400; gl.render(pScene, pCam); if (k >= 1) return; await next() }
 }
 async function openRoom(key) {   // from the open apartment into one of its rooms
@@ -324,7 +326,7 @@ const missing = no => { const h = homes.find(m => m.userData.id === no); light(h
 async function openOwn(id, r = OWN[id].rooms[0]) {
   const inside = mode === 'inside', p = PAN.find(q => q.apt === id && q.key === r.key) ?? { yaw: -(r.look ?? 0) * Math.PI / 180, pitch: 0, fov: 78.6, at: [0, 0, 0] }; mode = 'fly'; inId = id
   if (!inside) { light(null); cls.remove('orbit', 'hot'); cls.add('fly'); lit.visible = false; paint() }
-  try { await into.room(`${id}_${r.key}`, true) } catch { console.warn(`public/pano/${id}_${r.key}.jpg is not there yet`); if (inside) { mode = 'inside'; $('#in-hint').textContent = `The picture of this room is not there yet: npm run render -- home ${id}` } else { toOrbit(Math.round(turn)); missing(id) } return }
+  try { await into.room(`${id}_${r.key}`, 0, true) } catch { console.warn(`public/pano/${id}_${r.key}.jpg is not there yet`); if (inside) { mode = 'inside'; $('#in-hint').textContent = `The picture of this room is not there yet: npm run render -- home ${id}` } else { toOrbit(Math.round(turn)); missing(id) } return }
   if (inside) await fade(1, 0, 260); else { glc.style.transition = 'none'; glc.style.opacity = 0 }
   await room(id, r.key, p); lens(p); stand(p.yaw, p.pitch); here = p; await fade(0, 1, inside ? 420 : 800); covered()
   $('#in-title').textContent = r.title; $('#in-eyebrow').textContent = OWN[id].name || id; $('#in-hint').textContent = 'Drag to look around'; $('#back').innerHTML = '&larr;&ensp;Back to the towers'
@@ -336,11 +338,11 @@ $('#back').onclick = async () => {
   if (mode === 'inside' && OWN[inId]) return closeOwn()
   if (mode === 'inside' && inId === 'LB') { mode = 'fly'; $('#inside').style.opacity = 0; draw(RING.im[LBI]); await faceBack(here); await through('LB', here, 1); cls.remove('inside'); cls.add('fly'); into.forget('lb'); return toOrbit(LBI) }   // the lobby: back out to the road side
   if (mode === 'inside') { mode = 'fly'; $('#inside').style.opacity = 0; draw(TOP[inId]); await through(inId, here, 1); cls.remove('inside'); return toPlan() }   // a room: back to the open apartment
-  if (mode === 'plan') { mode = 'fly'; cls.remove('plan'); cls.add('fly'); $('#inside').style.opacity = 0; if (inId === 'BR') await dissolve(TOP.BR, DECK, 700); else await dissolve(TOP[inId], LAST(), 450); await play(RISE[inId], RISE[inId].n - 1, 0, 60); if (inId !== 'BR') await play(FLY.PH, PL[inId].F0, 0, 60); toOrbit() }
+  if (mode === 'plan') { mode = 'fly'; cls.remove('plan'); cls.add('fly'); $('#inside').style.opacity = 0; const top = RISE[inId].n - 1; if (inId === 'BR') { await dissolve(TOP.BR, DECK, MS.close); await play(MS.down, [RISE.BR, top, 0]) } else { await dissolve(TOP[inId], LAST(), MS.close); await play(MS.down, [RISE[inId], top, 0], [FLY.PH, PL[inId].F0, 0]) } toOrbit() }
 }
 
-// ---------- start: the opening picture is on screen as soon as it has loaded; the rest of the way, the ring and the flights load behind it ----------
-window.site = { sea, M, homes, PAN, PL, view, get mode() { return mode }, get turn() { return turn }, set turn(v) { turnWant = v }, get p() { return p }, enter, pick, room, openRoom, into }
+// ---------- start: the front of the towers is on screen as soon as it has loaded; the rest of the ring and the flights load behind it ----------
+window.site = { sea, M, homes, PAN, PL, view, get mode() { return mode }, get turn() { return turn }, set turn(v) { turnWant = v }, enter, pick, room, openRoom, into }
 addEventListener('resize', size); size()
-setTab('homes'); compass(0); const arrived = ARR.load(); into.warm(); while (into.busy) into.pump(); await ARR.got[0]; showHero(); cls.add('hero'); $('#load').classList.add('done'); tick()
-arrived.then(() => sea.fetchAll('arrive')).then(() => { sea.near('arrive', 0, 1, false); return Promise.all([RING.load(), sea.fetchAll('ring')]) }).then(() => { ringReady = true; sea.near('ring', 0, 1, true); return FLY.PH.load() }).then(() => RISE.PH.load()).then(() => needTop('PH')).then(() => needTop('PN')).then(() => RISE.BR.load()).then(() => needTop('BR')).then(() => sea.fetchAll('fly_ph')).then(() => sea.fetchAll('rise_ph')).then(() => sea.fetchAll('rise_rs'))
+setTab('homes'); const ring = RING.load(); into.warm(); while (into.busy) into.pump(); await RING.got[0]; toOrbit(); $('#load').classList.add('done'); tick()
+Promise.all([ring, sea.fetchAll('ring')]).then(() => { sea.near('ring', turn, 1, true); return FLY.PH.load() }).then(() => RISE.PH.load()).then(() => needTop('PH')).then(() => needTop('PN')).then(() => RISE.BR.load()).then(() => needTop('BR')).then(() => sea.fetchAll('fly_ph')).then(() => sea.fetchAll('rise_ph')).then(() => sea.fetchAll('rise_rs'))

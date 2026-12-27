@@ -62,30 +62,31 @@ export function doorCams(w) {   // the cameras of the pictures on the way into t
 
 export function makeInto(gl) {
   // ---------- pictures: unpacked by a helper away from the page, and handed to the graphics chip one strip a frame, so that nothing on the screen waits for them ----------
-  let helper = null, id = 0; const jobs = new Map(), queue = []
-  const ask = (msg, onstrip) => new Promise((yes, no) => { if (!helper) { helper = new Worker(new URL('./unpack.js', import.meta.url), { type: 'module' }); helper.onmessage = ({ data }) => { const j = jobs.get(data.id); if (data.strip) return j.onstrip(data.strip); jobs.delete(data.id); data.bad ? j.no(new Error(data.bad)) : j.yes(data.o) }; helper.onerror = e => { for (const j of jobs.values()) j.no(e); jobs.clear() } } const k = ++id; jobs.set(k, { yes, no, onstrip }); helper.postMessage({ id: k, ...msg }) })
+  let id = 0, hurry = false; const crew = [], jobs = new Map(), queue = [], later = []   // two helpers: one for what is needed now, one for the rooms that may be asked for next; hurry: one of those has been asked for
+  const ask = (msg, onstrip, spare = 0) => new Promise((yes, no) => { let helper = crew[spare]; if (!helper) { helper = crew[spare] = new Worker(new URL('./unpack.js', import.meta.url), { type: 'module' }); helper.onmessage = ({ data }) => { const j = jobs.get(data.id); if (data.strip) return j.onstrip(data.strip); jobs.delete(data.id); data.bad ? j.no(new Error(data.bad)) : j.yes(data.o) }; helper.onerror = e => { for (const j of jobs.values()) j.no(e); jobs.clear() } } const k = ++id; jobs.set(k, { yes, no, onstrip }); helper.postMessage({ id: k, ...msg }) })
   const blob = u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.blob() })
   const cx = gl.getContext(), wipe = cx.createFramebuffer()
   function empty(w, h, format) {   // blanked by the graphics chip: left to itself, Safari does it when the first strip comes, and takes 90 thousandths of a second
     const t = tex(null, w, h, format); t.source.dataReady = false; gl.initTexture(t); gl.state.bindFramebuffer(cx.FRAMEBUFFER, wipe); gl.state.buffers.color.setMask(true)
     const at = x => cx.framebufferTexture2D(cx.FRAMEBUFFER, cx.COLOR_ATTACHMENT0, cx.TEXTURE_2D, x, 0); at(gl.properties.get(t).__webglTexture); cx.clear(cx.COLOR_BUFFER_BIT); at(null); gl.state.bindFramebuffer(cx.FRAMEBUFFER, null); return t
   }
-  async function picture(url, high = 512) {   // -> { y, c }: brightness at full size, colour at half size
+  async function picture(url, high = 512, spare = 0) {   // -> { y, c }: brightness at full size, colour at half size
     const b = await blob(url), o = {}; let n = 0, sent = 0, all = null; const done = new Promise(r => { all = r })
-    const { w, h } = await ask({ pic: b, strips: high }, s => { n++; queue.push(() => { if (!o.y) { o.y = empty(s.w, s.h, THREE.RedFormat); o.c = empty(s.w / 2, s.h / 2, THREE.RGFormat) } const a = tex(s.y, s.w, s.rows, THREE.RedFormat), c = tex(s.c, s.w / 2, s.rows / 2, THREE.RGFormat); gl.copyTextureToTexture(a, o.y, null, new THREE.Vector2(0, s.row)); gl.copyTextureToTexture(c, o.c, null, new THREE.Vector2(0, s.row / 2)); if (++sent * high >= s.h) all() }) })
+    const { w, h } = await ask({ pic: b, strips: high }, s => { n++; (spare ? later : queue).push(() => { if (!o.y) { o.y = empty(s.w, s.h, THREE.RedFormat); o.c = empty(s.w / 2, s.h / 2, THREE.RGFormat) } const a = tex(s.y, s.w, s.rows, THREE.RedFormat), c = tex(s.c, s.w / 2, s.rows / 2, THREE.RGFormat); gl.copyTextureToTexture(a, o.y, null, new THREE.Vector2(0, s.row)); gl.copyTextureToTexture(c, o.c, null, new THREE.Vector2(0, s.row / 2)); if (++sent * high >= s.h) all() }) }, spare)
     await done; return o
   }
-  async function depth(url, w, h) { const o = await ask({ map: await blob(url) }); return tex(o, w, h, THREE.RGFormat, THREE.NearestFilter) }
-  async function mask(url) { const { w, h, m } = await ask({ mask: await blob(url) }); return new Promise(r => queue.push(() => { const t = tex(m, w, h, THREE.RedFormat); gl.initTexture(t); r(t) })) }   // where the sea is outside a room's windows
-  const drop = o => { if (o) for (const k of ['y', 'c', 'd']) o[k]?.dispose() }
-  const plans = {}, rooms = new Map()   // the open apartments stay; of the rooms the last two
+  async function depth(url, w, h, spare = 0) { const o = await ask({ map: await blob(url) }, null, spare); return tex(o, w, h, THREE.RGFormat, THREE.NearestFilter) }
+  async function mask(url, spare = 0) { const { w, h, m } = await ask({ mask: await blob(url) }, null, spare); return new Promise(r => (spare ? later : queue).push(() => { const t = tex(m, w, h, THREE.RedFormat); gl.initTexture(t); r(t) })) }   // where the sea is outside a room's windows
+  const drop = o => { if (o) for (const k of ['y', 'c', 'd', 'm']) o[k]?.dispose() }
+  const plans = {}, rooms = new Map()   // the open apartments stay, and the rooms of the last one
   const both = (p, d) => Promise.all([p, depth(d, PW, PH)]).then(([p, d]) => ({ ...p, d })), n3 = i => String(i).padStart(3, '0')
   const plan = k => plans[k] ??= k !== 'lb' ? both(picture(`/plan/${k}.jpg`), `/depth/plan/${k}.png`) : Promise.all([both(picture('/film/ring_rest/060.jpg'), '/depth/ring/060.png'), ...DOOR.map((_, i) => both(picture(`/film/door/${n3(i)}.jpg`, 1200), `/depth/door/${n3(i)}.png`))])   // the lobby has a row of pictures on its way
   const forget = k => { const o = plans[k]; delete plans[k]; o?.then(l => [l].flat().forEach(drop), () => {}) }
-  function room(k, flat = false) {   // flat: a home of your own, which needs no map of distances because no camera flies into it
-    let r = rooms.get(k); if (r) { rooms.delete(k); rooms.set(k, r); return r.got }
-    r = { o: null }; r.got = Promise.all([picture(`/pano/${k}.jpg`), flat ? null : depth(`/depth/pano/${k}.png`, RW, RH)]).then(([p, d]) => r.o = { ...p, d }); r.got.catch(() => rooms.delete(k)); rooms.set(k, r)
-    for (const [q, v] of rooms) if (rooms.size > 2 && q !== k && v !== busy) { rooms.delete(q); v.got.then(drop, () => {}) }
+  const homeOf = k => k.split('_')[0]
+  function room(k, spare = 0, flat = false) {   // -> { y, c, d, m }: the picture, its distances, and where the sea is outside its windows. spare: it is not asked for yet. flat: a home of your own, which needs no map of distances because no camera flies into it
+    let r = rooms.get(k); if (r) { if (!spare && !r.o) { hurry = true; r.got.finally(() => { hurry = false }).catch(() => {}) } return r.got }
+    r = { o: null }; r.got = Promise.all([picture(`/pano/${k}.jpg`, 512, spare), flat ? null : depth(`/depth/pano/${k}.png`, RW, RH, spare), k.startsWith('lb') ? null : mask(`/sea/pano/${k}.png`, spare).catch(() => null)]).then(([p, d, m]) => r.o = { ...p, d, m }); r.got.catch(() => rooms.delete(k)); rooms.set(k, r)
+    for (const [q, v] of rooms) if (homeOf(q) !== homeOf(k) && v !== busy) { rooms.delete(q); v.got.then(drop, () => {}) }
     return r.got
   }
   let busy = null   // the room on the screen is never let go
@@ -108,8 +109,8 @@ export function makeInto(gl) {
   const eye = new THREE.Vector3(), quat = new THREE.Quaternion(); let now = null
   const load = (U, o, [x, y, z, w, a, b, c, lens], near) => { U.eyeS.value.set(x, y, z); axes(new THREE.Quaternion(a, b, c, w), U.RS.value); U.lensS.value = lens; U.near.value = near; U.dep.value = o.d; U.colY.value = o.y; U.colC.value = o.c }
   return {
-    forget, plan, room, mask, warm, get busy() { return !!queue.length },
-    pump() { const f = queue.shift(); f && f() },   // called every frame: one strip
+    forget, plan, room, mask, warm, get busy() { return !!queue.length }, idle: () => !queue.length && !later.length,
+    pump(free = true) { const f = queue.shift() || (free || hurry ? later.shift() : null); f && f(); if (hurry && later.length) later.shift()() },   // called every frame: one strip; free: nothing is flying, so the rooms that may be asked for next can come too
     hold(k) { busy = rooms.get(k) || null },
     // topK: which picture it starts from, and cam0 its camera; at, yaw, pitch, tan: where one stands, which way one looks, half the width of what is seen
     start({ topK, cam0, planO, roomO, at, yaw, pitch, tan }) {

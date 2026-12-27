@@ -13,7 +13,7 @@ const args = process.argv.slice(2), quick = args.includes('--quick'), [job, ...r
 const stop = text => { console.error('\n' + text + '\n'); process.exit(1) }
 
 // every sequence of pictures the site plays: its folder, the name of its camera move (film.py), how many pictures, and the nearest distance its maps have to tell apart
-const SEQ = { ring: ['ring', 120, 120], arrive: ['arrive', 72, 120], fly_ph: ['fly', 39, 12], rise_ph: ['rise', 28, 12], rise_rs: ['riser', 76, 12] }
+const SEQ = { ring: ['ring', 120, 120], fly_ph: ['fly', 39, 12], rise_ph: ['rise', 28, 12], rise_rs: ['riser', 76, 12] }
 const ROOMS = [...['living', 'kitchen', 'dining', 'hall', 'terrace', 'guest', 'bath', 'bedroom'].flatMap(k => [`ph_${k}`, `pn_${k}`]), ...['living', 'library', 'kitchen', 'bedroom', 'bath', 'guest', 'hall', 'lifts'].map(k => `rs_${k}`), 'lb_lobby']
 
 const JOBS = {
@@ -23,11 +23,10 @@ const JOBS = {
   rooms: ['rooms <names, or all>   the all-round pictures of the homes that are already there: ' + ROOMS.join(' '), rooms],
   above: ['the open homes seen from above', above],
   ring: ['the turn round the towers, 120 pictures', () => sequence('ring')],
-  arrive: ['the opening, 72 pictures', () => sequence('arrive')],
   flights: ['the flights to the penthouses and to the bridge residence, 143 pictures', async () => { for (const s of ['fly_ph', 'rise_ph', 'rise_rs']) await sequence(s) }],
   door: ['the way into the lobby, 17 pictures', door],
   cams: ['only the list of cameras, after a change in film.py', cams],
-  all: ['everything above, in the right order. A night of work for the computer', async () => { await cams(); await sequence('ring'); await sequence('arrive'); for (const s of ['fly_ph', 'rise_ph', 'rise_rs']) await sequence(s); await above(); await rooms(['all']); await door() }],
+  all: ['everything above, in the right order. A night of work for the computer', async () => { await cams(); await sequence('ring'); for (const s of ['fly_ph', 'rise_ph', 'rise_rs']) await sequence(s); await above(); await rooms(['all']); await door() }],
   check: ['looks for furniture of yours that cuts into a wall, glass or another piece (check all: in the homes that were already there)', check],
 }
 
@@ -108,12 +107,11 @@ async function above() {
 async function sequence(s) {
   const [cam, n, near] = SEQ[s], d = path.join(Q.base, s), names = Array.from({ length: n }, (_, i) => n3(i)), all = `${cam}:0:${n}`, sharp = s === 'ring', META = { META: path.join(dir(d), 'meta.json') }
   await several(s, all, names, '.jpg', Q.w(sharp ? 2880 : 1920), Q.s ?? (sharp ? 24 : 48), path.join(d, 'jpg'), META); if (quick) return quickly(path.join(d, 'jpg'))
-  if (s === 'arrive') await several('The opening picture, sharper', all, ['000'], '.jpg', 2880, 24, path.join(d, 'rest'), META)
   await several('Where the water is', all, names, '.png', 960, 8, path.join(d, 'sea'), { ...META, MASK: '1' }, 120)
   for (const [k, what] of [['1', 'seen through the glass'], ['2', 'to the glass itself']]) await several(`Distances, ${what}`, all, names, '.png', 1920, 1, path.join(d, 'far' + k), { ...META, DEPTH: k, NEAR: String(near) }, 120)
   await maps('turn', path.join(d, 'far1'), path.join(d, 'far2'), path.join(d, 'depth'), near)
   if (sharp) { await maps('size', path.join(d, 'jpg'), path.join(d, 'small'), 1920); into(path.join(d, 'jpg'), 'film/ring_rest', '.jpg'); into(path.join(d, 'small'), 'film/ring', '.jpg'); move(META.META, path.join(PUBLIC, 'film/meta.json')) } else into(path.join(d, 'jpg'), `film/${s}`, '.jpg')
-  if (s === 'arrive') into(path.join(d, 'rest'), 'film/arrive_rest', '.jpg'); into(path.join(d, 'sea'), `sea/${s}`, '.png'); into(path.join(d, 'depth'), `depth/${s}`, '.png'); tidy(d); console.log(`\n  In the site: ${s}.`)
+  into(path.join(d, 'sea'), `sea/${s}`, '.png'); into(path.join(d, 'depth'), `depth/${s}`, '.png'); tidy(d); console.log(`\n  In the site: ${s}.`)
 }
 async function door() {
   const d = dir(path.join(Q.base, 'door')), list = path.join(d, 'cams.json'); fs.writeFileSync(list, execFileSync(process.execPath, [path.join(HERE, 'door_cams.mjs'), ROOT])); const n = JSON.parse(fs.readFileSync(list)).length, names = Array.from({ length: n }, (_, i) => n3(i)), env = { CAMLIST: list }, far = path.join(d, 'far', 'door')

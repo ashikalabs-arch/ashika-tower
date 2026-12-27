@@ -25,7 +25,7 @@ Do not promise the camera flight for such a home: it opens with a soft fade. The
 | What | Where |
 |---|---|
 | Headline and page structure | `index.html` |
-| The whole behaviour: opening, turn, cards, flights, rooms | `src/main.js` (its first lines explain the order) |
+| The whole behaviour: turn, cards, flights, rooms | `src/main.js` (its first lines explain the order) |
 | Angles between two pictures, from distance maps | `src/between.js` |
 | The live waves | `src/sea.js` |
 | Flying from the open plan into a room | `src/into.js` |
@@ -33,7 +33,7 @@ Do not promise the camera flight for such a home: it opens with a soft fade. The
 | The logo, letters drawn as lines | `src/name.js` |
 | Type, colours, layout | `src/style.css` |
 | Opening pictures of big files off the main thread | `src/unpack.js` |
-| Pictures: opening, turn (`ring` 1920, `ring_rest` 2880 for when it stands still), flights | `public/film` |
+| Pictures: turn (`ring` 1920, `ring_rest` 2880 for when it stands still), flights | `public/film` |
 | The open homes from above, and the points on them | `public/plan` |
 | All-round pictures, 8192 x 4096, and where each one stands | `public/pano`, `public/pano/panos.json` |
 | Masks of the water, and the cameras of all pictures | `public/sea`, `public/sea/cams.json` |
@@ -58,19 +58,19 @@ The building, in `building/`:
 - Units are metres. x is east (the ocean), y north, z up. A floor is 3.6 m, its rooms 3.24 m high.
 - **Random numbers have an order.** The towers are filled from one random generator, so an extra call to `RF` or `random` in the middle changes every home after it, and then the pictures no longer match each other. Give new things their own `random.Random(n)`.
 - A picture, its water mask, its distance map and its camera belong together. If the camera or the building changes, make all of them again: `render.mjs` does that for each job. If a camera move in `film.py` changes, run `cams` first.
-- After a change of the building that is seen from outside, `ring`, `arrive`, `flights` and `above` all show the old one until they are rendered again. Say so before starting, with the time it takes (about 6 hours for everything on an M5).
+- After a change of the building that is seen from outside, `ring`, `flights` and `above` all show the old one until they are rendered again. Say so before starting, with the time it takes (about 6 hours for everything on an M5).
 - The page is judged by how it moves. Check in Safari as well as in Chrome: they open pictures very differently.
 - The mouse only turns and looks. There is no walking through rooms.
 
 ## Common requests
 
 - **Another name:** `<title>` and the texts in `index.html`, `logo('ASHIKA TOWER')` in `src/main.js` and the letters in `src/name.js` (only the letters of this name are drawn: use plain text or an SVG for another), the texts in `src/main.js`. The sign over the lobby is in `building/lobby.py` and in the pictures: `rooms lb_lobby`, then `door`. The Ashika name and symbol must go once the site is somebody's own.
-- **Going online:** it is heavy (about 550 MB of pictures). Make smaller ones, connect the form (`$('#i-form').onsubmit` in `src/main.js`), then `npm run build`. It was made for computers; there is no phone version.
+- **Going online:** it is heavy (about 500 MB of pictures). Make smaller ones, connect the form (`$('#i-form').onsubmit` in `src/main.js`), then `npm run build`. It was made for computers; there is no phone version.
 - **Lighter pictures:** keep file names and proportions. `public/film/ring_rest` may be 1920 wide too.
 
 ## Check your work
 
-Open the page, scroll once, turn the towers both ways, open a card, enter Penthouse One, a room, and go back; then the Bridge Residence and the lobby. No errors in the console. `window.site` has the parts for testing (`site.mode`, `site.enter('PH')`).
+Open the page, turn the towers both ways, open a card, enter Penthouse One, a room, and go back; then the Bridge Residence and the lobby. No errors in the console. `window.site` has the parts for testing (`site.mode`, `site.enter('PH')`).
 
 ## Licence
 

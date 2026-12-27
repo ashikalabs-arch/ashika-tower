@@ -1,4 +1,4 @@
-/* Ashika Tower. One screen: the opening picture with its headline, then scrolling brings the camera to the towers and the interface.
+/* Ashika Tower. One screen: the towers from the front, the headline above the card, and the interface at once.
    Fraunces for the headline, Geist for everything else; the letters of the logo are drawn in name.js. Bone type throughout; the warm accent is the light of the windows. */
 @font-face { font-family:Geist; src:url(/fonts/geist.ttf) format("truetype"); font-weight:100 900; font-display:block }
 @font-face { font-family:Fraunces; src:url(/fonts/fraunces.ttf) format("truetype"); font-weight:100 900; font-display:block }
@@ -10,14 +10,14 @@ button { all:unset; cursor:pointer }
 button:focus-visible,input:focus-visible { outline:2px solid var(--light); outline-offset:6px }
 #stage,#sea,#gl { position:fixed; inset:0; width:100vw; height:100vh; display:block }
 #sea { pointer-events:none }
-#gl { pointer-events:none; transition:opacity .36s ease }
+#gl { pointer-events:none; transition:opacity .24s ease }
 
 /* the header bar must not take the mouse from the building behind it: only its links do */
 header { position:fixed; z-index:5; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:calc(var(--pad)*.7) var(--pad); pointer-events:none }
 header button { pointer-events:auto }
 .mark { height:var(--logo) }
 .mark svg { height:100%; width:auto; display:block; overflow:visible }
-nav { display:flex; gap:clamp(18px,2.3vw,42px); transition:opacity .5s ease }
+nav { display:flex; gap:clamp(18px,2.3vw,42px); transition:opacity .32s ease }
 nav { align-items:center }
 nav button:not(.pill) { position:relative; padding:6px 0 }
 nav button:not(.pill)::after { content:""; position:absolute; left:0; right:0; bottom:1px; height:1.5px; background:currentColor; transform:scaleX(0); transform-origin:left; transition:transform .45s var(--out) }
@@ -27,15 +27,8 @@ nav button:not(.pill):hover::after,body.orbit nav button.on:not(.pill)::after { 
 .pill:hover,body.orbit nav .pill.on { background:rgba(12,12,13,.86) }
 nav .pill { margin:-9px 0 }   /* taller than the words beside it, without moving the header */
 
-/* the opening: the headline goes with the camera as it starts to move (--p, 0 to 1, is how far it has come) */
-#hero { position:fixed; z-index:4; left:var(--pad); right:var(--pad); bottom:var(--pad); pointer-events:none; opacity:calc(1 - var(--p,0)*3.2); transform:translateY(calc(var(--p,0)*-150px)) }
-body:not(.hero) #hero { visibility:hidden }
-#hero .lede { margin-top:20px; font-size:clamp(17px,1.35vw,25px) }
-#scroll { position:absolute; right:0; bottom:0; padding-right:26px }
-#scroll::after { content:""; position:absolute; right:6px; top:.1em; width:1.5px; height:1.25em; background:currentColor; transform-origin:top; animation:fall 2.4s var(--out) infinite }
-@keyframes fall { 0%{transform:scaleY(0)} 45%{transform:scaleY(1);transform-origin:top} 55%{transform:scaleY(1);transform-origin:bottom} 100%{transform:scaleY(0);transform-origin:bottom} }
 
-.block { position:fixed; z-index:4; opacity:0; pointer-events:none; transition:opacity .7s ease }
+.block { position:fixed; z-index:4; opacity:0; pointer-events:none; transition:opacity .4s ease }
 h1,h2 { font-weight:400; letter-spacing:-.04em; line-height:1.02 }
 h1 { font-family:Fraunces,Didot,serif; font-weight:340; font-variation-settings:'opsz' 72; font-size:clamp(48px,6.5vw,128px); line-height:.94; letter-spacing:-.05em; margin-left:-.05em }
 h2 { font-size:clamp(32px,3.5vw,66px) }
@@ -43,11 +36,9 @@ h2 { font-size:clamp(32px,3.5vw,66px) }
 
 #ui { inset:0 }
 body.orbit #ui { opacity:1 }
-body.hero { --in:clamp(0,calc((var(--p,0) - .36)*2.2),1) }   /* the words of the towers come with the scroll, at the speed the headline leaves, and are all there before the camera has stopped */
-body.hero #ui { opacity:var(--in); transform:translateY(calc((1 - var(--p,0))*150px)); transition:none; will-change:opacity,transform }
-body.hero #hero { will-change:opacity,transform }
-body.hero nav button.on:not(.pill):not(:hover)::after { transform:scaleX(var(--in)); transition:none }
 #info { position:absolute; left:var(--pad); bottom:var(--pad); width:min(32vw,430px) }
+#info h1 { position:absolute; left:0; bottom:100%; margin-bottom:clamp(20px,2.2vw,38px); white-space:nowrap; opacity:0; transition:opacity .16s ease }   /* the headline stands above the card while no home is on it */
+body.idle #info h1 { opacity:1; transition:opacity .4s ease .1s }
 #info .kind { margin-bottom:8px }
 #info dl { display:grid; grid-template-columns:auto 1fr; margin:20px 0 16px }
 #info dt,#info dd { border-top:1px solid var(--line); padding:8px 0 9px }
@@ -59,8 +50,7 @@ body.hero nav button.on:not(.pill):not(:hover)::after { transform:scaleX(var(--i
 #i-form input::placeholder { color:var(--bone); opacity:.72 }
 #i-form button { margin-top:18px; padding:.62em 1.2em .68em; background:var(--bone); color:var(--ink); border-radius:99px; transition:background .25s ease }
 #i-form button:hover { background:var(--light) }
-[hidden],body:not(.orbit):not(.hero) #i-form { display:none }
-body.hero #i-form { pointer-events:none }
+[hidden],body:not(.orbit) #i-form { display:none }
 
 #compass { position:absolute; left:50%; bottom:calc(var(--pad)*.42); transform:translateX(-50%); display:flex; align-items:center; gap:18px; white-space:nowrap }
 #compass span { width:150px; height:1.5px; background:rgba(243,241,236,.4); position:relative }
@@ -92,7 +82,7 @@ body::before { content:""; position:fixed; left:0; right:0; top:0; height:24vh; 
 
 /* a home from above: a numbered point on every room. The container sits exactly over the picture, so the points are placed in fractions of it */
 #pins { z-index:4; pointer-events:none }
-.pin { position:absolute; width:34px; height:34px; transform:translate(-50%,-50%) scale(.6); opacity:0; transition:opacity .5s ease,transform .6s var(--out); transition-delay:calc(var(--i)*70ms + .25s) }
+.pin { position:absolute; width:34px; height:34px; transform:translate(-50%,-50%) scale(.6); opacity:0; transition:opacity .3s ease,transform .4s var(--out); transition-delay:calc(var(--i)*35ms) }
 .pin i { font-style:normal; font-size:14px; font-weight:500; font-variant-numeric:tabular-nums; letter-spacing:0; position:absolute; inset:0; border-radius:50%; display:grid; place-items:center; background:rgba(12,12,13,.68); border:1px solid rgba(243,241,236,.8); transition:background .25s,color .25s,transform .25s }
 .pin i::after { content:""; position:absolute; inset:-7px; border-radius:50%; border:1px solid rgba(243,241,236,.45); animation:ring 2.6s ease-out infinite; animation-delay:calc(var(--i)*.3s) }
 @keyframes ring { 0%{transform:scale(.7);opacity:.9} 100%{transform:scale(1.5);opacity:0} }
@@ -105,10 +95,11 @@ body::before { content:""; position:fixed; left:0; right:0; top:0; height:24vh; 
 body.plan .pin { opacity:1; transform:translate(-50%,-50%); pointer-events:auto }
 body.plan::after { opacity:.5 }
 /* captions on the view from above for the things that have no point: read, not clicked */
-.tag { position:absolute; transform:translate(-50%,-50%); font-style:normal; font-size:13px; letter-spacing:0; white-space:nowrap; text-shadow:0 0 6px rgba(0,0,0,.95),0 1px 10px rgba(0,0,0,.8); opacity:0; transition:opacity .6s ease; transition-delay:calc(var(--i)*90ms + .9s); pointer-events:none }
+.tag { position:absolute; transform:translate(-50%,-50%); font-style:normal; font-size:13px; letter-spacing:0; white-space:nowrap; text-shadow:0 0 6px rgba(0,0,0,.95),0 1px 10px rgba(0,0,0,.8); opacity:0; transition:opacity .36s ease; transition-delay:calc(var(--i)*40ms + .35s); pointer-events:none }
 body.plan .tag { opacity:.92 }
 /* the small floor plan on a home's card: this home filled, the others in outline, the shared lobby and lifts in the middle, a dot at the front door */
 #i-plan { height:clamp(110px,20vh,176px); margin:0 0 22px -6px }
+#i-plan:empty { display:none }
 #i-plan svg { height:100%; width:auto; display:block; overflow:visible }
 #i-plan .slab { fill:rgba(243,241,236,.07); stroke:none }
 #i-plan .unit { fill:rgba(10,12,18,.5); stroke:rgba(243,241,236,.6); stroke-width:.28 }
@@ -155,13 +146,13 @@ body:not(.orbit) #hp button { pointer-events:none !important }
 .next polygon { fill:rgba(255,226,180,0); transition:fill .35s ease; cursor:pointer }
 body.plan .next polygon { pointer-events:auto }
 body.plan .next polygon:hover { fill:rgba(255,226,180,.10) }
-.nextname { position:absolute; transform:translate(-50%,-50%); text-align:center; font-size:clamp(19px,1.7vw,28px); letter-spacing:-.025em; line-height:1.2; white-space:nowrap; text-shadow:0 1px 14px rgba(0,0,0,.85); opacity:0; pointer-events:none; transition:opacity .6s ease .9s }
+.nextname { position:absolute; transform:translate(-50%,-50%); text-align:center; font-size:clamp(19px,1.7vw,28px); letter-spacing:-.025em; line-height:1.2; white-space:nowrap; text-shadow:0 1px 14px rgba(0,0,0,.85); opacity:0; pointer-events:none; transition:opacity .36s ease .35s }
 .nextname small { display:block; font-size:15px; letter-spacing:0; opacity:.85; margin-top:3px }
 body.plan .nextname { opacity:.96; pointer-events:auto }
 /* from above, the lit side of the tower runs behind the title: a soft dark corner keeps the words readable */
-#inside::before { content:''; position:absolute; left:calc(var(--pad)*-1); bottom:calc(var(--pad)*-1); width:min(62vw,820px); height:330px; z-index:-1; pointer-events:none; opacity:0; transition:opacity .6s ease; background:radial-gradient(ellipse at 0% 100%,rgba(8,9,14,.86) 0%,rgba(8,9,14,.62) 38%,rgba(8,9,14,0) 72%) }
+#inside::before { content:''; position:absolute; left:calc(var(--pad)*-1); bottom:calc(var(--pad)*-1); width:min(62vw,820px); height:330px; z-index:-1; pointer-events:none; opacity:0; transition:opacity .4s ease; background:radial-gradient(ellipse at 0% 100%,rgba(8,9,14,.86) 0%,rgba(8,9,14,.62) 38%,rgba(8,9,14,0) 72%) }
 body.plan #inside::before { opacity:1 }
 
 /* narrow windows: the site is made for a wide screen; this only keeps it tidy when the window is narrow */
 @media (max-width:760px) { nav { gap:14px; font-size:13px } nav button:not([data-tab=homes]):not([data-tab=ask]) { display:none } #info { width:calc(100vw - 2*var(--pad)); bottom:9vh } #i-plan { display:none } #compass { bottom:3vh } }
-@media (prefers-reduced-motion:reduce) { .pin i::after,#scroll::after { animation:none } * { transition-duration:.01s !important; transition-delay:0s !important } }
+@media (prefers-reduced-motion:reduce) { .pin i::after { animation:none } * { transition-duration:.01s !important; transition-delay:0s !important } }

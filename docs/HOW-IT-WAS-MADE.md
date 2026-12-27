@@ -11,7 +11,6 @@ A building that looks real, on a page that never makes you wait. A browser canno
 | Homes in the two towers | 489 |
 | Objects in the scene | 27,539 |
 | Pictures of the turn round the towers | 120 |
-| Pictures of the opening | 72 |
 | Pictures of the flights, and of the way into the lobby | 160 |
 | Places to stand inside, each an all-round picture of 8192 x 4096 | 25 |
 | Models, textures or photos taken from a library | 0 |

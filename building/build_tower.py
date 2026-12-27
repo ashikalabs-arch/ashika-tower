@@ -563,7 +563,7 @@ ZT=ZP+NFN*PIT; PH=lambda p:(p[0],p[1]+CY,p[2]+ZT)   # penthouse cameras are give
 CAMS.update(ph1=(PH((10.9,-8.3,1.6)),PH((17.2,-3.2,1.25)),18,(16,10)),ph2=(PH((20.4,-6.4,1.6)),PH((12.,-3.,1.2)),20,(16,10)),ph5=(PH((52,-40,24)),PH((4,-3,1)),35,(16,10)))
 ZR=ZP+(FB+2)*PIT; RS=lambda p:(p[0],p[1],p[2]+ZR); 
 
-SEQ=CAMN.split(':')[0] in ('fly','flyr','ring','pano','arrive','rise','top','riser','topr','door')   # a film sequence instead of one still: see film.py
+SEQ=CAMN.split(':')[0] in ('fly','flyr','ring','pano','rise','top','riser','topr','door')   # a film sequence instead of one still: see film.py
 if SEQ: exec(open(H0+'/film.py').read())
 else: cp,ct,lens,asp=CAMS[CAMN]
 cpos=Vector(cp); P_=np.array(DP); dist=np.linalg.norm(P_-np.array(cp),axis=1)
